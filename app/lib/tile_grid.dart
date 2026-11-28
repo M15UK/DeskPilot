@@ -18,12 +18,12 @@ typedef TilePlace = ({int column, int row, int width, int height});
 /// when it was placed by hand.
 typedef TileSpec = ({int w, int h, int? x, int? y});
 
-/// A size in eighths as cells: 1, 1.5, 2.13.
+/// A size in eighths as cells, exact: 1, ⅝, 1½, 2⅛.
 String cellCount(int parts) {
-  final cells = parts / _parts;
-  return cells == cells.roundToDouble()
-      ? '${cells.round()}'
-      : cells.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), '');
+  const fractions = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'];
+  final whole = parts ~/ _parts;
+  final rest = fractions[parts % _parts];
+  return whole == 0 && rest.isNotEmpty ? rest : '$whole$rest';
 }
 
 bool _overlaps(TilePlace a, TilePlace b) =>

@@ -26,6 +26,14 @@ void main() {
     expect(cells(places), [(0, 0), (1, 0), (3, 0), (0, 1), (3, 1)]);
   });
 
+  test('sizes read as whole cells and fractions, not rounded decimals', () {
+    expect(cellCount(16), '2');
+    expect(cellCount(5), '⅝');
+    expect(cellCount(7), '⅞');
+    expect(cellCount(10), '1¼');
+    expect(cellCount(12), '1½');
+  });
+
   test('a tile wider than the grid is made to fit', () {
     final places = placeTiles([free(2, 1)], 1);
 
@@ -136,7 +144,7 @@ void main() {
 
       // 12.5 pixels an eighth: 110 is about 9 more, 210 about 17 more.
       expect((placed!.single.width, placed!.single.height), (17, 25));
-      expect(find.text('2.13 × 3.13'), findsNothing, reason: 'label gone');
+      expect(find.text('2⅛ × 3⅛'), findsNothing, reason: 'label gone');
     });
 
     testWidgets('shows the size while resizing', (tester) async {
@@ -148,7 +156,7 @@ void main() {
       await drag.moveBy(const Offset(50, 0));
       await tester.pump();
 
-      expect(find.text('1.5 × 1'), findsOneWidget);
+      expect(find.text('1½ × 1'), findsOneWidget);
       await drag.up();
     });
 
