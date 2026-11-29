@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Console;
 
 namespace DeskPilot.Agent;
 
@@ -56,6 +57,8 @@ public static class AgentServer
             }
         });
         builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
+        builder.Logging.AddConsole(console => console.FormatterName = PlainConsole.Name)
+            .AddConsoleFormatter<PlainConsole, ConsoleFormatterOptions>();
         var app = builder.Build();
         app.UseWebSockets();
         app.Map("/youtube-music", async context =>
@@ -96,6 +99,15 @@ public static class AgentServer
         });
         return app;
     }
+
+    /// <summary>
+    /// How a phone reached the PC, for the Activity list. A tablet on the USB cable comes in through adb on this PC,
+    /// so it arrives from this PC itself.
+    /// </summary>
+    public static string Where(IPAddress? address) =>
+        address is null ? "" :
+        IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address) ? "over USB" :
+        $"from {(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address)}";
 
     /// <summary>Checks a phone's first message: the code from the pairing QR code, or the key it got when it paired.</summary>
     public static SignInResult SignIn(ReadOnlySpan<byte> message, AgentSecurity security)

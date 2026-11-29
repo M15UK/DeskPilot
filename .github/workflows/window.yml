@@ -1,0 +1,66 @@
+name: Window
+
+# Pictures of the PC window on Windows, at 100% and 125% display scaling, to check how it looks before a release.
+# Runs by hand, or on a push to a look/ branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["look/**"]
+
+jobs:
+  pictures:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet build agent/DeskPilot.Agent -c Release -o out
+      - name: Take pictures
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Display
+          {
+              [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+              [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint value, IntPtr data, uint flags);
+          }
+          '@
+          [Display]::SetProcessDPIAware() | Out-Null
+          function Picture($name) {
+            $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+            $bitmap.Save("$PWD\$name.png")
+            Write-Output "$name.png: $($screen.Width)x$($screen.Height)"
+          }
+          function Press($name) {
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $condition = New-Object System.Windows.Automation.PropertyCondition(
+              [System.Windows.Automation.AutomationElement]::NameProperty, $name)
+            $button = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($button) { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+          }
+          function Shoot($scale) {
+            $app = Start-Process "$PWD\out\DeskPilot.Agent.exe" -PassThru
+            Start-Sleep 20
+            Picture "window-$scale"
+            Press "Show pairing QR code"
+            Start-Sleep 3
+            Picture "window-$scale-qr"
+            Stop-Process -Id $app.Id -Force
+            Start-Sleep 3
+          }
+          Shoot 100
+          # One step above Windows' recommended scaling, which is 125% on this screen.
+          [Display]::SystemParametersInfo(0x9F, 1, [IntPtr]::Zero, 1) | Out-Null
+          Start-Sleep 3
+          Shoot 125
+      - uses: actions/upload-artifact@v7
+        with:
+          name: window
+          path: "*.png"

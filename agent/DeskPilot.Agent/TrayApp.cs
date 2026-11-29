@@ -67,6 +67,31 @@ static class Theme
 
     public static Font Font(float size, FontStyle style = FontStyle.Regular) => new("Segoe UI", size, style);
 
+    /// <summary>A size for 100% display scaling, grown with Windows' scaling like the text.</summary>
+    public static int Px(this Control control, int pixels) => control.LogicalToDeviceUnits(pixels);
+
+    public static Padding Pad(this Control control, int all) => new(control.Px(all));
+
+    public static Padding Pad(this Control control, int left, int top, int right, int bottom) =>
+        new(control.Px(left), control.Px(top), control.Px(right), control.Px(bottom));
+
+    /// <summary>The colour a control sits on: a card's fill, or the first parent that isn't see-through.</summary>
+    public static Color Behind(Control control)
+    {
+        for (var parent = control.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is global::DeskPilot.Agent.Card)
+            {
+                return Card;
+            }
+            if (parent.BackColor.A == 255)
+            {
+                return parent.BackColor;
+            }
+        }
+        return Background;
+    }
+
     public static GraphicsPath Rounded(Rectangle box, int radius)
     {
         var path = new GraphicsPath();
@@ -86,15 +111,17 @@ class Card : Panel
     public Card()
     {
         DoubleBuffered = true;
-        Padding = new Padding(16);
+        // Paints all of it again when it changes size, or the old rounded edge stays behind.
+        ResizeRedraw = true;
+        Padding = this.Pad(16);
         BackColor = Theme.Background;
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        e.Graphics.Clear(Parent?.BackColor ?? Theme.Background);
+        e.Graphics.Clear(Theme.Behind(this));
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var path = Theme.Rounded(new Rectangle(0, 0, Width - 1, Height - 1), 14);
+        using var path = Theme.Rounded(new Rectangle(0, 0, Width - 1, Height - 1), this.Px(14));
         using var fill = new SolidBrush(Theme.Card);
         using var edge = new Pen(Theme.Border);
         e.Graphics.FillPath(fill, path);
@@ -116,17 +143,20 @@ sealed class PillButton : Button
         FlatAppearance.BorderSize = 0;
         Font = Theme.Font(10, FontStyle.Bold);
         ForeColor = textColour ?? (primary ? Color.White : Theme.Text);
-        Height = 40;
-        Width = TextRenderer.MeasureText(text, Font).Width + 40;
+        Height = this.Px(40);
+        Fit();
         Cursor = Cursors.Hand;
-        Margin = new Padding(0, 0, 10, 10);
+        Margin = this.Pad(0, 0, 10, 10);
         MouseEnter += (_, _) => { hovered = true; Invalidate(); };
         MouseLeave += (_, _) => { hovered = false; Invalidate(); };
     }
 
+    /// <summary>Makes the button as wide as its text.</summary>
+    public void Fit() => Width = TextRenderer.MeasureText(Text, Font).Width + this.Px(40);
+
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.Clear(Parent?.BackColor ?? Theme.Card);
+        e.Graphics.Clear(Theme.Behind(this));
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         var colour = primary ? Theme.Accent : Theme.Raised;
         if (hovered)
@@ -145,36 +175,39 @@ sealed class PillButton : Button
     }
 }
 
-/// <summary>One status card: a title, a coloured dot and a short text.</summary>
+/// <summary>One status card: a title, a coloured dot and a short text, which wraps onto a second line.</summary>
 sealed class StatusCard : Card
 {
-    readonly Label value = new()
-    {
-        AutoSize = false,
-        Dock = DockStyle.Fill,
-        ForeColor = Theme.Text,
-        BackColor = Color.Transparent,
-        Font = Theme.Font(11, FontStyle.Bold),
-        TextAlign = ContentAlignment.TopLeft,
-    };
+    readonly Label title;
+    readonly Label value;
     Color dot = Theme.Muted;
 
-    public StatusCard(string title)
+    public StatusCard(string name)
     {
-        Padding = new Padding(16, 12, 16, 12);
-        Margin = new Padding(0, 0, 12, 12);
-        Size = new Size(205, 86);
-        Controls.Add(value);
-        Controls.Add(new Label
+        Padding = this.Pad(16, 12, 16, 8);
+        Height = this.Px(96);
+        Dock = DockStyle.Fill;
+        value = new Label
         {
-            Text = title.ToUpperInvariant(),
+            Dock = DockStyle.Fill,
+            ForeColor = Theme.Text,
+            BackColor = Color.Transparent,
+            Font = Theme.Font(11, FontStyle.Bold),
+            Padding = this.Pad(0, 4, 0, 0),
+            AutoEllipsis = true,
+        };
+        title = new Label
+        {
+            Text = name.ToUpperInvariant(),
+            AutoSize = true,
             Dock = DockStyle.Top,
-            Height = 24,
             ForeColor = Theme.Muted,
             BackColor = Color.Transparent,
             Font = Theme.Font(8.5f, FontStyle.Bold),
-            Padding = new Padding(16, 0, 0, 0),
-        });
+            Padding = this.Pad(16, 0, 0, 0),
+        };
+        Controls.Add(value);
+        Controls.Add(title);
     }
 
     public void Show(string text, Color colour)
@@ -187,8 +220,9 @@ sealed class StatusCard : Card
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         base.OnPaintBackground(e);
+        var size = this.Px(9);
         using var brush = new SolidBrush(dot);
-        e.Graphics.FillEllipse(brush, 16, 16, 9, 9);
+        e.Graphics.FillEllipse(brush, title.Left, title.Top + (title.Height - size) / 2, size, size);
     }
 }
 
@@ -203,17 +237,16 @@ sealed class TrayWindow : Form
     readonly TrayActions actions;
     readonly LogLines log;
     readonly NotifyIcon tray;
-    readonly Label subtitle = Words("", 10, Theme.Muted);
+    readonly Label subtitle = Words($"Version {Updater.Current.ToString(3)} on {Environment.MachineName}", 10,
+        Theme.Muted);
     readonly PictureBox qr = new()
     {
-        Size = new Size(250, 250),
         SizeMode = PictureBoxSizeMode.Zoom,
         BackColor = Color.White,
         Visible = false,
-        Margin = new Padding(0, 4, 0, 12),
     };
-    readonly Label qrNote = Words("Click below, then scan the QR code with the DeskPilot app. Or plug a tablet in by "
-        + "USB.", 10, Theme.Muted);
+    readonly Label qrNote = Words("Click the button, then scan the QR code with the DeskPilot app. Or plug a tablet "
+        + "into this PC with a USB cable.", 10, Theme.Muted);
     readonly StatusCard phones = new("Phones");
     readonly StatusCard usb = new("USB");
     readonly StatusCard cpu = new("CPU temperature");
@@ -247,26 +280,36 @@ sealed class TrayWindow : Form
         BackColor = Theme.Background;
         ForeColor = Theme.Text;
         Font = Theme.Font(10);
-        ClientSize = new Size(940, 680);
-        MinimumSize = new Size(760, 560);
         StartPosition = FormStartPosition.CenterScreen;
+        // shortcut: sized for the main screen's scaling when it opens; moving it to a screen with other scaling
+        // keeps these sizes. Scale on DpiChanged if people use mixed screens.
+        var screen = Screen.PrimaryScreen?.WorkingArea.Size ?? new Size(1280, 720);
+        Size = new Size(Math.Min(this.Px(920), screen.Width), Math.Min(this.Px(780), screen.Height));
+        MinimumSize = new Size(Math.Min(this.Px(720), screen.Width), Math.Min(this.Px(560), screen.Height));
+        qr.Size = new Size(this.Px(200), this.Px(200));
+        qr.Margin = this.Pad(20, 0, 0, 0);
+        qrNote.MaximumSize = new Size(this.Px(520), 0);
+        // The log's scroll bar in Windows' dark look, like File Explorer's.
+        lines.HandleCreated += (_, _) => SetWindowTheme(lines.Handle, "DarkMode_Explorer", null);
 
-        var page = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3, Padding = new Padding(20) };
-        page.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 330));
+        var page = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 5,
+            Padding = this.Pad(24, 20, 24, 24),
+        };
         page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));
-        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 380));
+        for (var row = 0; row < 4; row++)
+        {
+            page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        }
         page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
         page.Controls.Add(Header(), 0, 0);
-        page.SetColumnSpan(page.GetControlFromPosition(0, 0)!, 2);
-        page.Controls.Add(PairingCard(), 0, 1);
-        page.Controls.Add(StatusArea(), 1, 1);
-        var activity = new Card { Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
-        activity.Controls.Add(lines);
-        activity.Controls.Add(Words("ACTIVITY", 8.5f, Theme.Muted, FontStyle.Bold, DockStyle.Top));
-        page.Controls.Add(activity, 0, 2);
-        page.SetColumnSpan(activity, 2);
+        page.Controls.Add(StatusCards(), 0, 1);
+        page.Controls.Add(PairingCard(), 0, 2);
+        page.Controls.Add(Tools(), 0, 3);
+        page.Controls.Add(Activity(), 0, 4);
         Controls.Add(page);
 
         var startup = new ToolStripMenuItem("Start with Windows") { CheckOnClick = true, Checked = StartsWithWindows() };
@@ -297,29 +340,55 @@ sealed class TrayWindow : Form
         new()
         {
             Text = text,
-            AutoSize = dock == DockStyle.None,
-            MaximumSize = new Size(290, 0),
+            AutoSize = true,
             Dock = dock,
-            Height = dock == DockStyle.Top ? 28 : 0,
+            Margin = Padding.Empty,
             ForeColor = colour,
             BackColor = Color.Transparent,
             Font = Theme.Font(size, style),
         };
 
+    /// <summary>A see-through table one row high that grows to fit what's in it.</summary>
+    static TableLayoutPanel Row(int columns) => new()
+    {
+        Dock = DockStyle.Fill,
+        AutoSize = true,
+        ColumnCount = columns,
+        RowCount = 1,
+        Margin = Padding.Empty,
+        BackColor = Color.Transparent,
+    };
+
     Control Header()
     {
-        var header = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
-        header.Controls.Add(new PictureBox
+        var header = Row(columns: 3);
+        header.Margin = this.Pad(0, 0, 0, 16);
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var side = this.Px(48);
+        var logo = new PictureBox
         {
-            Image = new Icon(Icon!, 48, 48).ToBitmap(),
+            Image = new Icon(Icon!, side, side).ToBitmap(),
             SizeMode = PictureBoxSizeMode.Zoom,
-            Bounds = new Rectangle(0, 4, 48, 48),
-        });
-        var name = Words("DeskPilot", 20, Theme.Text, FontStyle.Bold);
-        name.Location = new Point(60, 0);
-        subtitle.Location = new Point(63, 38);
+            Size = new Size(side, side),
+            Anchor = AnchorStyles.Left,
+            Margin = this.Pad(0, 0, 14, 0),
+        };
+        var titles = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Anchor = AnchorStyles.Left,
+            Margin = Padding.Empty,
+            BackColor = Color.Transparent,
+        };
+        subtitle.Margin = this.Pad(2, 0, 0, 0);
+        titles.Controls.AddRange([Words("DeskPilot", 20, Theme.Text, FontStyle.Bold), subtitle]);
         // Shown when GitHub has a newer DeskPilot: one click downloads, checks and installs it.
-        updateButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        updateButton.Anchor = AnchorStyles.Right;
+        updateButton.Margin = Padding.Empty;
         updateButton.Visible = false;
         updateButton.Click += async (_, _) =>
         {
@@ -330,38 +399,60 @@ sealed class TrayWindow : Form
                 updateButton.Enabled = true;
             }
         };
-        header.Controls.AddRange([name, subtitle, updateButton]);
-        header.Resize += (_, _) => updateButton.Location = new Point(header.Width - updateButton.Width, 8);
+        header.Controls.Add(logo, 0, 0);
+        header.Controls.Add(titles, 1, 0);
+        header.Controls.Add(updateButton, 2, 0);
         return header;
+    }
+
+    Control StatusCards()
+    {
+        var cards = Row(columns: 4);
+        cards.Margin = this.Pad(0, 0, 0, 16);
+        StatusCard[] all = [phones, usb, cpu, discord];
+        for (var column = 0; column < all.Length; column++)
+        {
+            cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+            all[column].Margin = this.Pad(column == 0 ? 0 : 6, 0, column == all.Length - 1 ? 0 : 6, 0);
+            cards.Controls.Add(all[column], column, 0);
+        }
+        return cards;
     }
 
     Control PairingCard()
     {
-        var card = new Card { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 12, 0), Padding = new Padding(20) };
-        var flow = new FlowLayoutPanel
+        var card = new Card
         {
             Dock = DockStyle.Fill,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Margin = this.Pad(0, 0, 0, 16),
+        };
+        card.Padding = card.Pad(20);
+        var heading = Words("Pair a phone or tablet", 13, Theme.Text, FontStyle.Bold);
+        heading.Margin = this.Pad(0, 0, 0, 6);
+        var pair = new PillButton("Show pairing QR code", primary: true) { Margin = this.Pad(0, 14, 0, 0) };
+        pair.Click += (_, _) => Pair();
+        var words = new FlowLayoutPanel
+        {
+            AutoSize = true,
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
+            Margin = Padding.Empty,
             BackColor = Color.Transparent,
         };
-        var pair = new PillButton("Show pairing QR code", primary: true);
-        pair.Click += (_, _) => Pair();
-        flow.Controls.AddRange([Words("Pair a phone or tablet", 13, Theme.Text, FontStyle.Bold), qr, qrNote, pair]);
-        card.Controls.Add(flow);
+        words.Controls.AddRange([heading, qrNote, pair]);
+        var row = Row(columns: 2);
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        row.Controls.Add(words, 0, 0);
+        row.Controls.Add(qr, 1, 0);
+        card.Controls.Add(row);
         return card;
     }
 
-    Control StatusArea()
+    Control Tools()
     {
-        var area = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            BackColor = Theme.Background,
-            Padding = new Padding(0),
-        };
-        area.Controls.AddRange([phones, usb, cpu, discord]);
         var discordButton = new PillButton("Link Discord");
         discordButton.Click += (_, _) => LinkDiscord();
         var usbButton = new PillButton("Set up USB");
@@ -369,16 +460,25 @@ sealed class TrayWindow : Form
         fpsButton.Click += (_, _) => CheckFps();
         var forget = new PillButton("Forget phones", textColour: Theme.Red);
         forget.Click += (_, _) => Forget();
-        var buttons = new FlowLayoutPanel
+        var tools = new FlowLayoutPanel
         {
+            Dock = DockStyle.Fill,
             AutoSize = true,
-            BackColor = Theme.Background,
-            Margin = new Padding(0, 6, 0, 0),
+            Margin = this.Pad(0, 0, 0, 6),
+            BackColor = Color.Transparent,
         };
-        buttons.Controls.AddRange([discordButton, usbButton, fpsButton, forget]);
-        area.SetFlowBreak(discord, true);
-        area.Controls.Add(buttons);
-        return area;
+        tools.Controls.AddRange([discordButton, usbButton, fpsButton, forget]);
+        return tools;
+    }
+
+    Control Activity()
+    {
+        var card = new Card { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        var title = Words("ACTIVITY", 8.5f, Theme.Muted, FontStyle.Bold, DockStyle.Top);
+        title.Padding = this.Pad(0, 0, 0, 8);
+        card.Controls.Add(lines);
+        card.Controls.Add(title);
+        return card;
     }
 
     static Icon AppIcon() =>
@@ -395,7 +495,6 @@ sealed class TrayWindow : Form
         try
         {
             var status = await Task.Run(actions.Status);
-            subtitle.Text = $"Running on {Environment.MachineName}";
             phones.Show(status.Phones == 1 ? "1 paired" : $"{status.Phones} paired",
                 status.Phones > 0 ? Theme.Green : Theme.Amber);
             usb.Show(status.Usb.Text, status.Usb.Ok ? Theme.Green : Theme.Muted);
@@ -405,10 +504,8 @@ sealed class TrayWindow : Form
             {
                 shownUpdate = update;
                 updateButton.Text = $"Update to {update.Tag}";
-                updateButton.Width = TextRenderer.MeasureText(updateButton.Text, updateButton.Font).Width + 40;
+                updateButton.Fit();
                 updateButton.Visible = true;
-                updateButton.Parent?.PerformLayout();
-                updateButton.Location = new Point((updateButton.Parent?.Width ?? 0) - updateButton.Width, 8);
                 tray.ShowBalloonTip(4000, "DeskPilot", $"DeskPilot {update.Tag} is out. Open DeskPilot to update.",
                     ToolTipIcon.Info);
             }
@@ -547,6 +644,9 @@ sealed class TrayWindow : Form
 
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    static extern int SetWindowTheme(IntPtr window, string appName, string? idList);
 
     static bool StartsWithWindows()
     {

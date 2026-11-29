@@ -50,7 +50,7 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
             return;
         }
 
-        logger.LogInformation("Phone connected from {Address}", address);
+        logger.LogInformation("Phone connected {Where}", AgentServer.Where(address));
         services.Decks.Changed += OnDeckChanged;
         services.Stats.Updated += OnStats;
         services.Telemetry.Updated += OnTelemetry;
