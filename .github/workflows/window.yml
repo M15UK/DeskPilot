@@ -76,6 +76,13 @@ jobs:
             Open "Settings"
             Picture "window-$scale-settings"
             [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+            Start-Sleep 2
+            # The guide's browser button: the extensions page opens and the folder is on the clipboard.
+            Open "Music extension"
+            Open "Open Chrome"
+            Picture "window-$scale-chrome"
+            Write-Output "Clipboard: $(Get-Clipboard)"
+            Stop-Process -Name chrome -Force -ErrorAction SilentlyContinue
             Stop-Process -Id $app.Id -Force
             Get-Job | Remove-Job -Force
             Start-Sleep 3
