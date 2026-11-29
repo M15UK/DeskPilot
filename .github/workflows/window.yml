@@ -90,6 +90,8 @@ jobs:
             Get-Job | Remove-Job -Force
             Start-Sleep 3
           }
+          # A browser that's been used before: a new Chrome would show its first-run screen instead.
+          New-Item "$env:LOCALAPPDATA\Google\Chrome\User Data\First Run" -ItemType File -Force | Out-Null
           Shoot 100
           # One step above Windows' recommended scaling, which is 125% on this screen.
           [Display]::SystemParametersInfo(0x9F, 1, [IntPtr]::Zero, 1) | Out-Null
