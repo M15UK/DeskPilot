@@ -85,7 +85,7 @@ Console.WriteLine($"DeskPilot is running on {Environment.MachineName}. Paired ph
 #if WINDOWS
 if (inTray)
 {
-    TrayApp.Run(new TrayActions(NewPairingQr, ForgetPhones, CheckFps, LinkDiscord, () => security.Phones.Count,
+    TrayApp.Run(new TrayActions(NewPairingQr, ForgetPhones, CheckFps, LinkDiscord, Status,
         () => usb.Adb is not null, () => usb.DownloadToolsAsync(http)), log, minimized: args.Contains("--minimized"));
     await app.StopAsync();
     return;
@@ -154,6 +154,24 @@ void SetUpDiscord()
         Console.WriteLine($"{problem} Type discord to try again.");
     }
 }
+
+#if WINDOWS
+// What the PC window's status cards show.
+TrayStatus Status()
+{
+    var discordNow = discord.State;
+    return new(security.Phones.Count,
+        usb.Adb is null ? ("Not set up", false) : usb.LinkedTablets > 0 ? ("Tablet linked", true) : ("Ready", true),
+        hardwareMonitor.CpuTemp() is { } celsius ? ($"{celsius:0} °C", true) : ("Not reading, see Activity", false),
+        discordNow.Status switch
+        {
+            DiscordState.Ready => (discordNow.Muted ? "Linked, muted" : "Linked", true),
+            DiscordState.SignIn => ("Click Authorize in Discord", false),
+            DiscordState.Closed => ("Discord is closed", false),
+            _ => ("Not linked", false),
+        });
+}
+#endif
 
 string CheckFps()
 {

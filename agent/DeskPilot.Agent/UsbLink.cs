@@ -25,6 +25,9 @@ public sealed partial class UsbLink(string toolsFolder, int port, Func<string> p
     /// <summary>adb, or null when this PC doesn't have it yet.</summary>
     public string? Adb => FindAdb();
 
+    /// <summary>How many tablets are linked over a cable now.</summary>
+    public int LinkedTablets => linked.Count;
+
     public async Task RunAsync(CancellationToken stop)
     {
         try
