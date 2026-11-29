@@ -69,12 +69,13 @@ jobs:
             Press "Show pairing QR code"
             Start-Sleep 3
             Picture "window-$scale-qr"
-            Open "Settings"
-            Picture "window-$scale-settings"
-            Open "Done"
             Open "Music extension"
             Picture "window-$scale-music"
-            Open "Done"
+            [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+            Start-Sleep 2
+            Open "Settings"
+            Picture "window-$scale-settings"
+            [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
             Stop-Process -Id $app.Id -Force
             Get-Job | Remove-Job -Force
             Start-Sleep 3
