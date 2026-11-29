@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon's grey, lighter at the top, behind the keys. Its colours come from art/make-icons.py. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:endColor="#32323E"
+        android:startColor="#4D515D" />
+</shape>
