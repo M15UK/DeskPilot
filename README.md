@@ -93,6 +93,10 @@ A cable works without Wi-Fi.
 DeskPilot checks for a new version by itself. When one is out, an **Update** button shows in its window:
 click it and DeskPilot downloads the update, checks it, installs it and starts again.
 
+In **Settings** in the window you choose how: update by itself, checking every 6 hours, every 12 hours or
+once a day; tell me and I click **Update** (the default); or off, so it only checks when you click
+**Check now**. Windows asks you to allow each update.
+
 The tablet app updates the same way. Open **Settings** and look under **Updates**. When a new version
 is out, tap **Update**, then **Install** on the screen Android shows. The first time, Android asks you
 to allow updates from DeskPilot.
@@ -186,7 +190,7 @@ If a tile stays empty, the DeskPilot window says why. Two checks help:
 
 Until a tool is ready, its tile shows a dash and the DeskPilot window says what is missing.
 
-To run the tests, use `dotnet test agent/DeskPilot.slnx` (231 tests) and `flutter test` in the app
+To run the tests, use `dotnet test agent/DeskPilot.slnx` (239 tests) and `flutter test` in the app
 folder (126 tests).
 
 ## Limits
