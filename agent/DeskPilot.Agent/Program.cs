@@ -5,6 +5,22 @@ using System.Net.Sockets;
 using DeskPilot.Agent;
 
 var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskPilot");
+// On Windows DeskPilot is an app by the clock with a window. With --console, and on other systems, it runs in a
+// console and takes typed commands.
+var inTray = OperatingSystem.IsWindows() && !args.Contains("--console");
+var log = new LogLines(Path.Combine(folder, "deskpilot.log"));
+using var oneCopy = new Mutex(initiallyOwned: true, @"Local\DeskPilot.Agent", out var firstCopy);
+if (inTray)
+{
+    Console.SetOut(log);
+#if WINDOWS
+    if (!firstCopy)
+    {
+        TrayApp.AlreadyRunning();
+        return;
+    }
+#endif
+}
 using var certificate = AgentCertificate.LoadOrCreate(folder);
 var security = new AgentSecurity(
     certificate,
@@ -56,6 +72,15 @@ _ = audio.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = discord.RunAsync(app.Lifetime.ApplicationStopping);
 
 Console.WriteLine($"DeskPilot is running on {Environment.MachineName}. Paired phones: {security.Phones.Count}.");
+#if WINDOWS
+if (inTray)
+{
+    TrayApp.Run(new TrayActions(NewPairingQr, ForgetPhones, CheckFps, LinkDiscord, () => security.Phones.Count), log,
+        minimized: args.Contains("--minimized"));
+    await app.StopAsync();
+    return;
+}
+#endif
 Console.WriteLine("Press Enter to pair a phone. Type forget and press Enter to unpair every phone. Press Ctrl+C to stop.");
 Console.WriteLine("Type fps and press Enter, then switch to your game, to see what FPS measures.");
 Console.WriteLine("Type discord and press Enter to link Discord for the mute and deafen buttons.");
@@ -75,8 +100,7 @@ void ReadCommands()
             if (line.Trim().Equals("fps", StringComparison.OrdinalIgnoreCase))
             {
                 Console.WriteLine("Switch to your game now. Checking in 5 seconds...");
-                Thread.Sleep(TimeSpan.FromSeconds(5));
-                Console.WriteLine(fps.Describe());
+                Console.WriteLine(CheckFps());
             }
             else if (line.Trim().Equals("discord", StringComparison.OrdinalIgnoreCase))
             {
@@ -84,9 +108,7 @@ void ReadCommands()
             }
             else if (line.Trim().Equals("forget", StringComparison.OrdinalIgnoreCase))
             {
-                // shortcut: a phone that is connected right now stays connected until it reconnects.
-                security.Phones.ForgetAll();
-                Console.WriteLine("Every phone is unpaired. Press Enter to pair one again.");
+                ForgetPhones();
             }
             else
             {
@@ -109,15 +131,41 @@ void SetUpDiscord()
     Console.Write("Client ID: ");
     var id = Console.ReadLine()?.Trim();
     Console.Write("Client secret (it stays hidden as you type): ");
-    var secret = ReadHidden().Trim();
+    var secret = ReadHidden();
+    if (LinkDiscord(id, secret) is { } problem)
+    {
+        Console.WriteLine($"{problem} Type discord to try again.");
+    }
+}
+
+string CheckFps()
+{
+    Thread.Sleep(TimeSpan.FromSeconds(5));
+    return fps.Describe();
+}
+
+void ForgetPhones()
+{
+    // shortcut: a phone that is connected right now stays connected until it reconnects.
+    security.Phones.ForgetAll();
+    Console.WriteLine("Every phone is unpaired. Pair one again to use it.");
+}
+
+string? LinkDiscord(string? id, string? secret)
+{
+    (id, secret) = (id?.Trim(), secret?.Trim());
     if (!DiscordSettings.IsClientId(id) || !DiscordSettings.IsSecret(secret))
     {
-        Console.WriteLine("That doesn't look like a client ID and secret. Type discord to try again.");
-        return;
+        return "That doesn't look like a Discord client ID and secret.";
     }
-    discord.Configure(id!, secret);
-    Console.WriteLine("Saved, only for your Windows user. Open Discord, then click Authorize when it asks.");
+    discord.Configure(id!, secret!);
+    Console.WriteLine("Discord: saved, only for your Windows user. Open Discord, then click Authorize when it asks.");
+    return null;
 }
+
+byte[] NewPairingQr() =>
+    PairingQr.Png(PairingQr.Text(Environment.MachineName, LanAddresses(), AgentServer.DefaultPort,
+        AgentCertificate.Fingerprint(certificate), security.Codes.New()));
 
 // Typing the secret where anyone behind you can read it isn't great, so it isn't shown.
 static string ReadHidden()
@@ -144,10 +192,8 @@ static string ReadHidden()
 
 void ShowPairingQr()
 {
-    var text = PairingQr.Text(Environment.MachineName, LanAddresses(), AgentServer.DefaultPort,
-        AgentCertificate.Fingerprint(certificate), security.Codes.New());
     var image = Path.Combine(folder, "pairing-qr.png");
-    PrivateFile.Write(image, PairingQr.Png(text));
+    PrivateFile.Write(image, NewPairingQr());
     Console.WriteLine("Scan the QR code with the DeskPilot app. It works once, for 5 minutes.");
     try
     {

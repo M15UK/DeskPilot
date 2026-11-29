@@ -23,11 +23,19 @@ jobs:
       - run: >
           dotnet publish agent/DeskPilot.Agent -c Release -r win-x64 --self-contained
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
-      - run: Move-Item publish/DeskPilot.Agent.exe DeskPilot.exe
+      - run: Move-Item publish/DeskPilot.Agent.exe publish/DeskPilot.exe
+      - name: Build the installer
+        run: |
+          choco install innosetup --no-progress -y
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" installer\DeskPilot.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item out/DeskPilot-Setup.exe, publish/DeskPilot.exe dist/
       - uses: actions/upload-artifact@v7
         with:
           name: windows
-          path: DeskPilot.exe
+          path: dist/*
 
   android:
     runs-on: ubuntu-latest
