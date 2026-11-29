@@ -146,11 +146,27 @@ List<Plugin> builtInPlugins({bool canBeFolder = true}) => [
     color: deckColors['purple']!,
     about:
         'Mute and deafen buttons that light up while on, and leaving '
-        'voice. Link Discord once: type discord in the DeskPilot window on '
-        'your PC.',
+        'voice: link Discord once by typing discord in the DeskPilot window '
+        'on your PC. Or use the key buttons with no linking: in Discord, '
+        'Settings, Keybinds, set Toggle Mute to Ctrl+Shift+M and Toggle '
+        'Deafen to Ctrl+Shift+D.',
     actions: [
       for (final MapEntry(:key, :value) in discordCommands.entries)
         _action(value, DiscordAction(key)),
+      // No Discord app to make: Discord's own keybinds, set once in its
+      // Keybinds settings. They work for everyone but don't light up.
+      _action(
+        'Mute key',
+        const KeysAction(['Ctrl+Shift+M']),
+        icon: 'mic_off',
+        namesTheButton: true,
+      ),
+      _action(
+        'Deafen key',
+        const KeysAction(['Ctrl+Shift+D']),
+        icon: 'headset_off',
+        namesTheButton: true,
+      ),
     ],
   ),
   Plugin(

@@ -54,4 +54,19 @@ public class StatsTests
             Assert.InRange(gpuTemp, 1, 200);
         }
     }
+
+    [Theory]
+    [InlineData("37, 61", 37.0, 61.0)]
+    [InlineData("[N/A], 61", null, 61.0)]
+    [InlineData("5, [N/A]", 5.0, null)]
+    public void ReadsNvidiaSmisLines(string line, double? load, double? temp) =>
+        Assert.Equal((load, temp), NvidiaSmi.Parse(line));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("[N/A], [N/A]")]
+    [InlineData("Failed to initialize NVML: Driver/library version mismatch")]
+    [InlineData("37, 61, 12")]
+    public void SkipsLinesWithoutReadings(string? line) => Assert.Null(NvidiaSmi.Parse(line));
 }

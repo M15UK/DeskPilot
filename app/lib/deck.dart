@@ -20,7 +20,7 @@ const statNames = {
   'gpuTemp': 'GPU temperature',
   'ramLoad': 'RAM used',
   'cpuTemp': 'CPU temperature',
-  'fps': 'FPS of the game in front',
+  'fps': 'FPS',
   'speed': 'Sim: speed (km/h)',
   'rpm': 'Sim: RPM',
   'gear': 'Sim: gear',

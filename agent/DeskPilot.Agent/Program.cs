@@ -16,8 +16,22 @@ var decks = new DeckStore(Path.Combine(folder, "deck.json"));
 using var statsReader = new StatsReader();
 using var hardwareMonitor = new HardwareMonitor(Console.WriteLine);
 using var fps = new WindowsFps(Console.WriteLine);
+using var nvidia = new NvidiaSmi(Console.WriteLine);
 var stats = new Feed<PcStats>(TimeSpan.FromSeconds(1), () =>
-    statsReader.Read() with { CpuTemp = hardwareMonitor.CpuTemp(), Fps = fps.Read() });
+{
+    var windows = statsReader.Read();
+    if (windows.GpuTemp is null)
+    {
+        nvidia.Start(); // only NVIDIA cards whose driver tells Windows nothing need it
+    }
+    return windows with
+    {
+        GpuLoad = windows.GpuLoad ?? nvidia.Load,
+        GpuTemp = windows.GpuTemp ?? nvidia.Temp,
+        CpuTemp = hardwareMonitor.CpuTemp(),
+        Fps = fps.Read(),
+    };
+});
 using var assettoCorsa = new AssettoCorsaReader(TimeProvider.System);
 var telemetry = new Feed<SimTelemetry>(TimeSpan.FromMilliseconds(33), assettoCorsa.Read);
 var nowPlaying = new NowPlayingReader(TimeProvider.System);
