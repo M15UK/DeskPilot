@@ -615,9 +615,9 @@ class _OutOfDatePc extends StatelessWidget {
           Icon(Icons.system_update_alt_rounded, color: amber),
           const Expanded(
             child: Text(
-              'DeskPilot on your PC is older than this app, so moves and '
-              'sizes jump back. Update it on the PC: git pull, then restart '
-              'DeskPilot.',
+              'DeskPilot on your PC is older than this app, so new tiles and '
+              'changes may not save. Update it on the PC: git pull, then '
+              'restart DeskPilot.',
             ),
           ),
         ],
