@@ -22,14 +22,14 @@ public sealed partial class HardwareMonitor(Action<string> report, int port = Ha
 
     // A system proxy must not get in the way of a program on this same PC.
     readonly HttpClient client = new(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(2) };
-    string? lastReport;
+    string? lastSituation;
 
     public double? CpuTemp()
     {
         // DeskPilot Sensors, which the installer sets up, first; then a LibreHardwareMonitor someone runs themselves.
         if (FromSensors() is { } sensors)
         {
-            Report(sensors.Situation);
+            Report(sensors.Situation, sensors.Situation);
             return sensors.Temperature;
         }
         double? temperature = null;
@@ -54,16 +54,17 @@ public sealed partial class HardwareMonitor(Action<string> report, int port = Ha
         {
             situation = CantReach("its answer wasn't sensor data");
         }
-        Report(situation);
+        // Can't reach it is one situation, whatever the reason this time, so it's said once.
+        Report(situation.StartsWith(CantReachStart, StringComparison.Ordinal) ? CantReachStart : situation, situation);
         return temperature;
     }
 
-    void Report(string situation)
+    void Report(string kind, string text)
     {
-        if (situation != lastReport)
+        if (kind != lastSituation)
         {
-            lastReport = situation;
-            report(situation);
+            lastSituation = kind;
+            report(text);
         }
     }
 
@@ -101,8 +102,10 @@ public sealed partial class HardwareMonitor(Action<string> report, int port = Ha
 
     string Address => $"http://127.0.0.1:{port}/data.json";
 
+    const string CantReachStart = "CPU temperature: can't reach LibreHardwareMonitor";
+
     string CantReach(string reason) =>
-        $"CPU temperature: can't reach LibreHardwareMonitor at {Address} ({reason}). Install it "
+        $"{CantReachStart} at {Address} ({reason}). Install it "
         + "(winget install LibreHardwareMonitor.LibreHardwareMonitor), run it, and turn on Options > Remote Web Server > Run.";
 
     public void Dispose() => client.Dispose();
