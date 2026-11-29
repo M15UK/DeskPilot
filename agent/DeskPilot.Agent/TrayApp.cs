@@ -12,7 +12,9 @@ public sealed record TrayActions(
     Action ForgetPhones,
     Func<string> CheckFps,
     Func<string?, string?, string?> LinkDiscord,
-    Func<int> PairedPhones);
+    Func<int> PairedPhones,
+    Func<bool> UsbReady,
+    Func<Task<string?>> DownloadUsbTools);
 
 /// <summary>
 /// DeskPilot on Windows: an icon by the clock, and a window with pairing, Discord and what DeskPilot says. Closing the
@@ -82,6 +84,7 @@ sealed class TrayWindow : Form
         buttons.Controls.AddRange([
             Button("Pair a phone", Pair),
             Button("Link Discord", LinkDiscord),
+            Button("Set up USB", SetUpUsb),
             fpsButton,
             Button("Forget phones", Forget),
         ]);
@@ -173,6 +176,30 @@ sealed class TrayWindow : Form
     {
         using var dialog = new DiscordDialog(actions.LinkDiscord);
         dialog.ShowDialog(this);
+    }
+
+    const string UsbSteps =
+        "On the tablet: Settings, About tablet, Software information, tap Build number 7 times. Then in Settings, "
+        + "Developer options, turn on USB debugging. Plug it into this PC and tap Allow when it asks.";
+
+    async void SetUpUsb()
+    {
+        if (actions.UsbReady())
+        {
+            MessageBox.Show(this, "USB is ready.\n\n" + UsbSteps, "Set up USB", MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+            return;
+        }
+        if (MessageBox.Show(this, "USB needs Android's USB tool (adb, about 15 MB). Download it from Google now?",
+            "Set up USB", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        {
+            return;
+        }
+        UseWaitCursor = true;
+        var problem = await actions.DownloadUsbTools();
+        UseWaitCursor = false;
+        MessageBox.Show(this, problem ?? "USB is ready.\n\n" + UsbSteps, "Set up USB", MessageBoxButtons.OK,
+            problem is null ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
     }
 
     void CheckFps()

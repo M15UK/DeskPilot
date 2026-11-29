@@ -70,13 +70,15 @@ _ = telemetry.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = media.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = audio.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = discord.RunAsync(app.Lifetime.ApplicationStopping);
+var usb = new UsbLink(Path.Combine(folder, "tools"), AgentServer.DefaultPort, Console.WriteLine);
+_ = Task.Run(() => usb.RunAsync(app.Lifetime.ApplicationStopping)); // it waits on adb, so off the main thread
 
 Console.WriteLine($"DeskPilot is running on {Environment.MachineName}. Paired phones: {security.Phones.Count}.");
 #if WINDOWS
 if (inTray)
 {
-    TrayApp.Run(new TrayActions(NewPairingQr, ForgetPhones, CheckFps, LinkDiscord, () => security.Phones.Count), log,
-        minimized: args.Contains("--minimized"));
+    TrayApp.Run(new TrayActions(NewPairingQr, ForgetPhones, CheckFps, LinkDiscord, () => security.Phones.Count,
+        () => usb.Adb is not null, () => usb.DownloadToolsAsync(http)), log, minimized: args.Contains("--minimized"));
     await app.StopAsync();
     return;
 }
@@ -84,6 +86,7 @@ if (inTray)
 Console.WriteLine("Press Enter to pair a phone. Type forget and press Enter to unpair every phone. Press Ctrl+C to stop.");
 Console.WriteLine("Type fps and press Enter, then switch to your game, to see what FPS measures.");
 Console.WriteLine("Type discord and press Enter to link Discord for the mute and deafen buttons.");
+Console.WriteLine("Type usb and press Enter to get Google's USB tools, for a tablet on a cable.");
 if (security.Phones.Count == 0)
 {
     ShowPairingQr();
@@ -105,6 +108,12 @@ void ReadCommands()
             else if (line.Trim().Equals("discord", StringComparison.OrdinalIgnoreCase))
             {
                 SetUpDiscord();
+            }
+            else if (line.Trim().Equals("usb", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.WriteLine(usb.Adb is not null
+                    ? "USB is ready. Turn on USB debugging on the tablet and plug it in."
+                    : usb.DownloadToolsAsync(http).GetAwaiter().GetResult() ?? "");
             }
             else if (line.Trim().Equals("forget", StringComparison.OrdinalIgnoreCase))
             {

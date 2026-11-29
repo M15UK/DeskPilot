@@ -55,55 +55,44 @@ Flutter (one app for Android and iPhone) · C# and .NET (the PC app) · GitHub A
 
 ## Run it on your computer
 
-DeskPilot has two parts: the PC app on your Windows PC, and the phone app on your Android phone.
-Both need to be on the same home network.
+DeskPilot has two parts: the PC app on your Windows PC, and the app on your Android phone or tablet. Both
+need to be on the same home network, or joined by a USB cable.
 
 ### On your Windows PC
 
-1. Open PowerShell: press the Windows key, type `PowerShell` and press Enter.
-2. Install the .NET 11 SDK and Git:
+1. Download **DeskPilot-Setup.exe** from the [latest release](https://github.com/M15UK/DeskPilot/releases/latest)
+   and open it. Windows may say it protected your PC, because the installer isn't signed yet: click
+   **More info**, then **Run anyway**.
+2. Pick whether DeskPilot starts with Windows, then finish. DeskPilot opens with a QR code. It works
+   once, for 5 minutes.
 
-   ```powershell
-   winget install Microsoft.DotNet.SDK.11
-   winget install Git.Git
-   ```
+DeskPilot lives by the clock. Click its icon to open its window: pair another phone, link Discord, set up
+USB, check FPS, or forget every phone. Closing the window keeps it running; right click the icon to quit.
 
-3. Close PowerShell and open it again, so it finds the new tools.
-4. Download DeskPilot and start the PC app:
+### On your Android phone or tablet
 
-   ```powershell
-   git clone https://github.com/M15UK/DeskPilot.git
-   cd DeskPilot
-   dotnet run --project agent/DeskPilot.Agent
-   ```
-
-5. The first start takes about a minute. Then a QR code opens on your screen. It works once, for 5
-   minutes.
-6. If Windows Firewall asks about DeskPilot, tick **Private networks** and click **Allow**.
-
-Keep that window open while you use DeskPilot. In it, press Enter to show a new QR code for another
-phone, or type `forget` and press Enter to unpair every phone. To update later, run `git pull` in the
-DeskPilot folder, then the `dotnet run` line again.
-
-### On your Android phone
-
-There is no app download yet, so you install it from a computer that has Flutter 3.47.
-
-1. On the phone, open **Settings**, then **About phone**, and tap **Build number** seven times. This
-   turns on Developer options.
-2. Find **Developer options** in Settings (often under **System**) and turn on **USB debugging**.
-3. Plug the phone into the computer with a USB cable. When the phone asks, allow the computer.
-4. In the DeskPilot folder on that computer, install the app:
-
-   ```bash
-   cd app
-   flutter run
-   ```
-
-5. In the app, tap **Scan the QR code** and point the camera at the QR code on your PC. Play some
-   music on the PC, then tap **Play / Pause**.
+1. Download **DeskPilot.apk** from the same release on the phone and open it. Android asks to allow
+   installing apps from your browser; allow it once.
+2. Open DeskPilot, tap **Scan the QR code** and point the camera at the QR code on your PC.
 
 The app remembers your PC and connects by itself the next time you open it.
+
+### Use a USB cable
+
+A cable works without Wi-Fi.
+
+1. In DeskPilot on the PC, click **Set up USB**. It downloads Android's USB tool from Google, once.
+2. On the tablet, open **Settings**, then **About tablet**, then **Software information**, and tap
+   **Build number** seven times. Then in **Developer options**, turn on **USB debugging**.
+3. Plug the tablet into the PC and tap **Allow** when it asks. The app connects over the cable by
+   itself from then on.
+
+### Run it from the code
+
+For working on DeskPilot itself: install the .NET 11 SDK and Flutter 3.47, then run the PC app with
+`dotnet run --project agent/DeskPilot.Agent` (add `--console` for the old console window) and the app
+with `flutter run` in the `app` folder. To make the downloads, push a tag like `v0.1.0`: GitHub builds them
+into a draft release to check and publish.
 
 ### Make the deck yours
 
@@ -194,7 +183,7 @@ If a tile stays empty, the DeskPilot window says why. Two checks help:
 
 Until a tool is ready, its tile shows a dash and the DeskPilot window says what is missing.
 
-To run the tests, use `dotnet test agent/DeskPilot.slnx` (214 tests) and `flutter test` in the app
+To run the tests, use `dotnet test agent/DeskPilot.slnx` (218 tests) and `flutter test` in the app
 folder (122 tests).
 
 ## Limits
