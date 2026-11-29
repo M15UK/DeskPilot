@@ -142,7 +142,8 @@ sealed class SettingsDialog : DarkDialog
 
 /// <summary>
 /// Walks you through adding the YouTube Music extension. Browsers only let you add an extension that isn't from their
-/// store by hand, so the buttons do the rest: open the browser's extensions page and copy the extension's folder.
+/// store by hand, and don't open their own pages, like chrome://extensions, for other programs. So the buttons open
+/// the browser and copy what to paste: the extensions page's address, then the extension's folder.
 /// </summary>
 sealed class MusicExtensionDialog : DarkDialog
 {
@@ -167,43 +168,51 @@ sealed class MusicExtensionDialog : DarkDialog
         layout.Controls.Add(Note("It adds shuffle, repeat, the song queue and your playlists to the music card on your "
             + "device. Browsers only let you add it by hand, once:", Theme.Text));
         layout.Controls.Add(Note(
-            "1. Click your browser below. It opens the extensions page and copies the extension's folder.\n"
+            "1. Click your browser below. It opens, and the address of its extensions page is copied: click the "
+            + "address bar, press Ctrl+V, then Enter.\n"
             + "2. Turn on Developer mode.\n"
-            + "3. Click Load unpacked, press Ctrl+V, then click Select Folder.\n"
+            + "3. Click Copy the folder below. In the browser, click Load unpacked, press Ctrl+V, then Select "
+            + "Folder.\n"
             + "4. Open music.youtube.com and play a song.", Theme.Text));
 
-        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = this.Pad(0, 16, 0, 0) };
+        var browsers = Row();
+        foreach (var (name, program, page) in Browsers)
+        {
+            if (Installed(program) is { } path)
+            {
+                var open = new PillButton($"Open {name}", primary: browsers.Controls.Count == 0);
+                open.Click += (_, _) =>
+                {
+                    Copy(page);
+                    Start(new ProcessStartInfo(path));
+                };
+                browsers.Controls.Add(open);
+            }
+        }
+        layout.Controls.Add(browsers.Controls.Count > 0
+            ? browsers
+            : Note("It works in Brave, Chrome and Edge. Install one of them first."));
+
+        var files = Row();
         if (Directory.Exists(folder))
         {
-            foreach (var (name, program, page) in Browsers)
-            {
-                if (Installed(program) is not { } path)
-                {
-                    continue;
-                }
-                var open = new PillButton($"Open {name}", primary: buttons.Controls.Count == 0);
-                open.Click += (_, _) => Open(path, page, folder);
-                buttons.Controls.Add(open);
-            }
-            if (buttons.Controls.Count == 0)
-            {
-                layout.Controls.Add(Note("It works in Brave, Chrome and Edge. Install one of them first."));
-            }
+            var copy = new PillButton("Copy the folder");
+            copy.Click += (_, _) => Copy(folder);
             var show = new PillButton("Show the folder");
             show.Click += (_, _) => Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\""));
-            buttons.Controls.Add(show);
-            layout.Controls.Add(buttons);
+            files.Controls.AddRange([copy, show]);
+            layout.Controls.Add(files);
             layout.Controls.Add(Note($"The extension's folder: {folder}"));
         }
         else
         {
             // A copy of DeskPilot.exe on its own, without the installer.
+            var download = new PillButton("Open the downloads");
+            download.Click += (_, _) => Start(new ProcessStartInfo(Downloads) { UseShellExecute = true });
+            files.Controls.Add(download);
+            layout.Controls.Add(files);
             layout.Controls.Add(Note("This copy of DeskPilot came without the extension. Download "
                 + "DeskPilot-extension.zip, unzip it, and pick that folder in step 3."));
-            var download = new PillButton("Open the downloads", primary: true);
-            download.Click += (_, _) => Start(new ProcessStartInfo(Downloads) { UseShellExecute = true });
-            buttons.Controls.Add(download);
-            layout.Controls.Add(buttons);
         }
 
         var status = Note("");
@@ -233,17 +242,19 @@ sealed class MusicExtensionDialog : DarkDialog
         return null;
     }
 
-    void Open(string browser, string page, string folder)
+    FlowLayoutPanel Row() => new() { AutoSize = true, WrapContents = false, Margin = this.Pad(0, 12, 0, 0) };
+
+    void Copy(string text)
     {
         try
         {
-            Clipboard.SetText(folder);
+            Clipboard.SetText(text);
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {
-            // Another program holds the clipboard; the folder is shown below to copy by hand.
+            MessageBox.Show(this, $"Another program is using the clipboard. Type this instead: {text}",
+                "Music extension", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-        Start(new ProcessStartInfo(browser, page));
     }
 
     void Start(ProcessStartInfo start)

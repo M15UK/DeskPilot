@@ -137,9 +137,10 @@ list button on the music card, then tap a song or a playlist to play it.
 The PC app installs the extension's folder. To add it to your browser, click **Music extension** in the
 DeskPilot window on your PC:
 
-1. Click your browser. It opens the extensions page and copies the extension's folder.
+1. Click your browser. It opens, and the address of its extensions page is copied: click the address
+   bar, press Ctrl+V, then Enter.
 2. Turn on **Developer mode**.
-3. Click **Load unpacked**, press Ctrl+V, then click **Select Folder**.
+3. Click **Copy the folder**. In the browser, click **Load unpacked**, press Ctrl+V, then **Select Folder**.
 4. Open <https://music.youtube.com> and play something. The Music extension window says when it works.
 
 Using DeskPilot.exe without the installer? Download `DeskPilot-extension.zip` from the release, unzip it

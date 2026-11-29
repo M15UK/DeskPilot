@@ -77,7 +77,7 @@ jobs:
             Picture "window-$scale-settings"
             [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
             Start-Sleep 2
-            # The guide's browser button: the extensions page opens and the folder is on the clipboard.
+            # The guide's first browser button: the browser opens with its extensions page's address to paste.
             Open "Music extension"
             Write-Output (Get-Job | Receive-Job -Keep 2>&1 | Out-String)
             # The guide opens with its first browser button focused: Space presses it.
