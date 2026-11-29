@@ -4,6 +4,14 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using DeskPilot.Agent;
 
+#if WINDOWS
+// DeskPilot Sensors: the installer's administrator task starts this copy only to read the CPU temperature.
+if (args.Contains("--sensors"))
+{
+    SensorsHelper.Run();
+    return;
+}
+#endif
 var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskPilot");
 // On Windows DeskPilot is an app by the clock with a window. With --console, and on other systems, it runs in a
 // console and takes typed commands.

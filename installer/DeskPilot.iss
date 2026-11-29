@@ -35,6 +35,7 @@ CloseApplications=yes
 [Tasks]
 Name: desktopicon; Description: "Put a DeskPilot icon on the desktop"
 Name: startup; Description: "Start DeskPilot when Windows starts"
+Name: pawnio; Description: "Install the PawnIO driver, for the CPU temperature (from its official release)"
 
 [Files]
 Source: "..\publish\DeskPilot.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -58,9 +59,65 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Filename: "{sys}\netsh.exe"; \
   Parameters: "advfirewall firewall add rule name=""DeskPilot"" dir=in action=allow program=""{app}\DeskPilot.exe"" enable=yes profile=any"; \
   Flags: runhidden; StatusMsg: "Letting your phone reach DeskPilot..."
+; PawnIO's own installer, downloaded and checked below; it shows its own window.
+Filename: "{tmp}\PawnIO_setup.exe"; Tasks: pawnio; Flags: skipifdoesntexist; StatusMsg: "Installing PawnIO..."
+; DeskPilot Sensors: reads the CPU temperature as an administrator task that starts with Windows, so DeskPilot itself
+; keeps running as you.
+Filename: "{sys}\schtasks.exe"; \
+  Parameters: "/create /tn ""DeskPilot Sensors"" /tr ""\""{app}\DeskPilot.exe\"" --sensors"" /sc onstart /ru SYSTEM /rl HIGHEST /f"; \
+  Flags: runhidden; StatusMsg: "Setting up the CPU temperature..."
+Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn ""DeskPilot Sensors"""; Flags: runhidden
 Filename: "{app}\DeskPilot.exe"; Description: "Start DeskPilot"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
+Filename: "{sys}\schtasks.exe"; Parameters: "/end /tn ""DeskPilot Sensors"""; Flags: runhidden; RunOnceId: "StopSensors"
+Filename: "{sys}\schtasks.exe"; Parameters: "/delete /tn ""DeskPilot Sensors"" /f"; Flags: runhidden; \
+  RunOnceId: "RemoveSensors"
 Filename: "{sys}\taskkill.exe"; Parameters: "/im DeskPilot.exe /f"; Flags: runhidden; RunOnceId: "StopDeskPilot"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""DeskPilot"""; Flags: runhidden; \
   RunOnceId: "RemoveFirewallRule"
+
+[Code]
+const
+  PawnIoUrl = 'https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe';
+  // The SHA-256 GitHub lists for that file: a changed download is refused.
+  PawnIoSha256 = '1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032';
+
+var
+  Downloads: TDownloadWizardPage;
+
+procedure InitializeWizard;
+begin
+  Downloads := CreateDownloadPage(SetupMessage(msgWizardPreparing), SetupMessage(msgPreparingDesc), nil);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if (CurPageID = wpReady) and WizardIsTaskSelected('pawnio') then
+  begin
+    Downloads.Clear;
+    Downloads.Add(PawnIoUrl, 'PawnIO_setup.exe', PawnIoSha256);
+    Downloads.Show;
+    try
+      try
+        Downloads.Download;
+      except
+        // DeskPilot still installs; only the CPU temperature waits for PawnIO.
+        SuppressibleMsgBox('PawnIO could not be downloaded, so the CPU temperature stays off for now: ' +
+          GetExceptionMessage, mbError, MB_OK, IDOK);
+      end;
+    finally
+      Downloads.Hide;
+    end;
+  end;
+end;
+
+// An update replaces DeskPilot.exe, which DeskPilot Sensors keeps open: stop it first.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "DeskPilot Sensors"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;

@@ -26,6 +26,12 @@ public sealed partial class HardwareMonitor(Action<string> report, int port = Ha
 
     public double? CpuTemp()
     {
+        // DeskPilot Sensors, which the installer sets up, first; then a LibreHardwareMonitor someone runs themselves.
+        if (FromSensors() is { } sensors)
+        {
+            Report(sensors.Situation);
+            return sensors.Temperature;
+        }
         double? temperature = null;
         string situation;
         try
@@ -48,13 +54,50 @@ public sealed partial class HardwareMonitor(Action<string> report, int port = Ha
         {
             situation = CantReach("its answer wasn't sensor data");
         }
+        Report(situation);
+        return temperature;
+    }
+
+    void Report(string situation)
+    {
         if (situation != lastReport)
         {
             lastReport = situation;
             report(situation);
         }
-        return temperature;
     }
+
+    /// <summary>The temperature from DeskPilot Sensors, or null when it isn't running (or on other systems).</summary>
+    static (double? Temperature, string Situation)? FromSensors()
+    {
+#if WINDOWS
+        try
+        {
+            using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", SensorsHelper.PipeName,
+                System.IO.Pipes.PipeDirection.In);
+            pipe.Connect(250);
+            using var reader = new StreamReader(pipe);
+            return reader.ReadLine() switch
+            {
+                SensorsHelper.NoPawnIo => (null, NoPawnIo),
+                var line when double.TryParse(line, NumberStyles.Float, CultureInfo.InvariantCulture, out var celsius) =>
+                    (celsius, WorkingSensors),
+                _ => (null, NoCpuSensorSensors),
+            };
+        }
+        catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+#else
+        return null;
+#endif
+    }
+
+    const string WorkingSensors = "CPU temperature: reading it with DeskPilot Sensors.";
+    const string NoPawnIo =
+        "CPU temperature: the PawnIO driver isn't installed. Run DeskPilot's installer again with PawnIO ticked.";
+    const string NoCpuSensorSensors = "CPU temperature: DeskPilot Sensors runs, but this CPU shows no temperature.";
 
     string Address => $"http://127.0.0.1:{port}/data.json";
 
@@ -69,6 +112,12 @@ public sealed partial class HardwareMonitor(Action<string> report, int port = Ha
     {
         var temperatures = new List<(string Name, double Value)>();
         Collect(root, temperatures);
+        return Pick(temperatures);
+    }
+
+    /// <summary>The CPU temperature among a CPU's temperature sensors: the one its maker means, or the hottest.</summary>
+    public static double? Pick(IReadOnlyList<(string Name, double Value)> temperatures)
+    {
         if (temperatures.Count == 0)
         {
             return null;

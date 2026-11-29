@@ -96,4 +96,13 @@ public class HardwareMonitorTests
         Assert.Contains("shows no CPU temperature", hints[0]);
         Assert.Contains("reading it", hints[1]);
     }
+
+    [Fact]
+    public void PicksTheSensorEachCpuMakerMeansOrElseTheHottest()
+    {
+        Assert.Equal(61.3, HardwareMonitor.Pick([("Core #1", 70.0), ("CPU Package", 61.34)]));
+        Assert.Equal(55.0, HardwareMonitor.Pick([("Core (Tctl/Tdie)", 55.0), ("CCD1 (Tdie)", 58.2)]));
+        Assert.Equal(58.2, HardwareMonitor.Pick([("CCD1 (Tdie)", 58.2), ("CCD2 (Tdie)", 49.0)]));
+        Assert.Null(HardwareMonitor.Pick([]));
+    }
 }

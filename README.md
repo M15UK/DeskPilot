@@ -63,7 +63,8 @@ need to be on the same home network, or joined by a USB cable.
 1. Download **DeskPilot-Setup.exe** from the [latest release](https://github.com/M15UK/DeskPilot/releases/latest)
    and open it. Windows may say it protected your PC, because the installer isn't signed yet: click
    **More info**, then **Run anyway**.
-2. Pick whether DeskPilot starts with Windows, then finish. DeskPilot opens with a QR code. It works
+2. Pick whether DeskPilot starts with Windows. Keep **PawnIO** ticked for the CPU temperature: its own
+   installer opens, so click through it too. Then finish. DeskPilot opens with a QR code. It works
    once, for 5 minutes.
 
 DeskPilot lives by the clock. Click its icon to open its window: pair another phone, link Discord, set up
@@ -183,7 +184,7 @@ If a tile stays empty, the DeskPilot window says why. Two checks help:
 
 Until a tool is ready, its tile shows a dash and the DeskPilot window says what is missing.
 
-To run the tests, use `dotnet test agent/DeskPilot.slnx` (218 tests) and `flutter test` in the app
+To run the tests, use `dotnet test agent/DeskPilot.slnx` (219 tests) and `flutter test` in the app
 folder (122 tests).
 
 ## Limits
