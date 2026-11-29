@@ -79,7 +79,10 @@ jobs:
             Start-Sleep 2
             # The guide's browser button: the extensions page opens and the folder is on the clipboard.
             Open "Music extension"
-            Open "Open Chrome"
+            Write-Output (Get-Job | Receive-Job -Keep 2>&1 | Out-String)
+            # The guide opens with its first browser button focused: Space presses it.
+            [System.Windows.Forms.SendKeys]::SendWait(" ")
+            Start-Sleep 8
             Picture "window-$scale-chrome"
             Write-Output "Clipboard: $(Get-Clipboard)"
             Stop-Process -Name chrome -Force -ErrorAction SilentlyContinue
