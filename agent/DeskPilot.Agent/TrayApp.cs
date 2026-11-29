@@ -20,7 +20,9 @@ public sealed record TrayActions(
     Func<string?, string?, string?> LinkDiscord,
     Func<TrayStatus> Status,
     Func<bool> UsbReady,
-    Func<Task<string?>> DownloadUsbTools);
+    Func<Task<string?>> DownloadUsbTools,
+    Func<Update?> AvailableUpdate,
+    Func<Task<string?>> InstallUpdate);
 
 /// <summary>
 /// DeskPilot on Windows: an icon by the clock, and a dark window like the phone app's, with pairing, the status of
@@ -217,6 +219,8 @@ sealed class TrayWindow : Form
     readonly StatusCard cpu = new("CPU temperature");
     readonly StatusCard discord = new("Discord");
     readonly PillButton fpsButton = new("Check FPS");
+    readonly PillButton updateButton = new("Update DeskPilot", primary: true);
+    Update? shownUpdate;
     readonly TextBox lines = new()
     {
         Multiline = true,
@@ -314,7 +318,20 @@ sealed class TrayWindow : Form
         var name = Words("DeskPilot", 20, Theme.Text, FontStyle.Bold);
         name.Location = new Point(60, 0);
         subtitle.Location = new Point(63, 38);
-        header.Controls.AddRange([name, subtitle]);
+        // Shown when GitHub has a newer DeskPilot: one click downloads, checks and installs it.
+        updateButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        updateButton.Visible = false;
+        updateButton.Click += async (_, _) =>
+        {
+            updateButton.Enabled = false;
+            if (await actions.InstallUpdate() is { } problem)
+            {
+                MessageBox.Show(this, problem, "Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                updateButton.Enabled = true;
+            }
+        };
+        header.Controls.AddRange([name, subtitle, updateButton]);
+        header.Resize += (_, _) => updateButton.Location = new Point(header.Width - updateButton.Width, 8);
         return header;
     }
 
@@ -384,6 +401,17 @@ sealed class TrayWindow : Form
             usb.Show(status.Usb.Text, status.Usb.Ok ? Theme.Green : Theme.Muted);
             cpu.Show(status.Cpu.Text, status.Cpu.Ok ? Theme.Green : Theme.Amber);
             discord.Show(status.Discord.Text, status.Discord.Ok ? Theme.Green : Theme.Muted);
+            if (actions.AvailableUpdate() is { } update && update != shownUpdate)
+            {
+                shownUpdate = update;
+                updateButton.Text = $"Update to {update.Tag}";
+                updateButton.Width = TextRenderer.MeasureText(updateButton.Text, updateButton.Font).Width + 40;
+                updateButton.Visible = true;
+                updateButton.Parent?.PerformLayout();
+                updateButton.Location = new Point((updateButton.Parent?.Width ?? 0) - updateButton.Width, 8);
+                tray.ShowBalloonTip(4000, "DeskPilot", $"DeskPilot {update.Tag} is out. Open DeskPilot to update.",
+                    ToolTipIcon.Info);
+            }
         }
         finally
         {

@@ -8,6 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Reading Windows' frame events (EtwFrames) needs pointers into the event records. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The Release workflow sets the real version from the tag; the updater compares against it. -->
+    <Version>0.0.0</Version>
   </PropertyGroup>
 
   <!-- On Windows it's an app by the clock with a window (TrayApp), not a console. -->

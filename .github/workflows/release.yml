@@ -20,9 +20,11 @@ jobs:
           dotnet-version: 11.0.x
       - run: dotnet test agent/DeskPilot.slnx
       # One file with .NET inside, so nobody has to install .NET.
-      - run: >
-          dotnet publish agent/DeskPilot.Agent -c Release -r win-x64 --self-contained
-          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Publish the PC app
+        run: |
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0' }
+          dotnet publish agent/DeskPilot.Agent -c Release -r win-x64 --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:Version=$version" -o publish
       - run: Move-Item publish/DeskPilot.Agent.exe publish/DeskPilot.exe
       - name: Build the installer
         run: |

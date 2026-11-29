@@ -88,12 +88,10 @@ A cable works without Wi-Fi.
 3. Plug the tablet into the PC and tap **Allow** when it asks. The app connects over the cable by
    itself from then on.
 
-### Run it from the code
+### Updates
 
-For working on DeskPilot itself: install the .NET 11 SDK and Flutter 3.47, then run the PC app with
-`dotnet run --project agent/DeskPilot.Agent` (add `--console` for the old console window) and the app
-with `flutter run` in the `app` folder. To make the downloads, push a tag like `v0.1.0`: GitHub builds them
-into a draft release to check and publish.
+DeskPilot checks for a new version by itself. When one is out, an **Update** button shows in its window:
+click it and DeskPilot downloads the update, checks it, installs it and starts again.
 
 ### Make the deck yours
 
@@ -184,7 +182,7 @@ If a tile stays empty, the DeskPilot window says why. Two checks help:
 
 Until a tool is ready, its tile shows a dash and the DeskPilot window says what is missing.
 
-To run the tests, use `dotnet test agent/DeskPilot.slnx` (219 tests) and `flutter test` in the app
+To run the tests, use `dotnet test agent/DeskPilot.slnx` (226 tests) and `flutter test` in the app
 folder (122 tests).
 
 ## Limits

@@ -68,6 +68,8 @@ Filename: "{sys}\schtasks.exe"; \
   Flags: runhidden; StatusMsg: "Setting up the CPU temperature..."
 Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn ""DeskPilot Sensors"""; Flags: runhidden
 Filename: "{app}\DeskPilot.exe"; Description: "Start DeskPilot"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; An update from inside DeskPilot runs this installer quietly: start DeskPilot again afterwards.
+Filename: "{app}\DeskPilot.exe"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/end /tn ""DeskPilot Sensors"""; Flags: runhidden; RunOnceId: "StopSensors"

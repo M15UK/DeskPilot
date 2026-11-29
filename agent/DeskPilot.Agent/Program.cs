@@ -80,13 +80,32 @@ _ = audio.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = discord.RunAsync(app.Lifetime.ApplicationStopping);
 var usb = new UsbLink(Path.Combine(folder, "tools"), AgentServer.DefaultPort, NewPairingText, Console.WriteLine);
 _ = Task.Run(() => usb.RunAsync(app.Lifetime.ApplicationStopping)); // it waits on adb, so off the main thread
+var updater = new Updater(http, Console.WriteLine);
+_ = Task.Run(async () =>
+{
+    // GitHub's newest published release, at start and every 6 hours.
+    try
+    {
+        while (true)
+        {
+            await updater.CheckAsync(app.Lifetime.ApplicationStopping);
+            await Task.Delay(TimeSpan.FromHours(6), app.Lifetime.ApplicationStopping);
+        }
+    }
+    catch (OperationCanceledException)
+    {
+        // DeskPilot is stopping.
+    }
+});
 
 Console.WriteLine($"DeskPilot is running on {Environment.MachineName}. Paired phones: {security.Phones.Count}.");
 #if WINDOWS
 if (inTray)
 {
     TrayApp.Run(new TrayActions(NewPairingQr, ForgetPhones, CheckFps, LinkDiscord, Status,
-        () => usb.Adb is not null, () => usb.DownloadToolsAsync(http)), log, minimized: args.Contains("--minimized"));
+        () => usb.Adb is not null, () => usb.DownloadToolsAsync(http), () => updater.Available,
+        () => updater.Available is { } update ? updater.InstallAsync(update) : Task.FromResult<string?>(null)), log,
+        minimized: args.Contains("--minimized"));
     await app.StopAsync();
     return;
 }
