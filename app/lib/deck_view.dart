@@ -394,8 +394,9 @@ class DeckView extends StatelessWidget {
         final cells = picked.cells;
         final added = DeckButton(
           id: newButtonId(),
-          label: autoLabel(picked.action),
+          label: picked.label ?? autoLabel(picked.action),
           action: picked.action,
+          icon: picked.icon,
           width: cells == null ? null : cells.$1 * eighths,
           height: cells == null ? null : cells.$2 * eighths,
         );

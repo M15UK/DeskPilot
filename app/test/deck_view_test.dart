@@ -5,6 +5,7 @@ import 'package:deskpilot/editor.dart';
 import 'package:deskpilot/action_picker.dart';
 import 'package:deskpilot/deck_view.dart';
 import 'package:deskpilot/now_playing.dart';
+import 'package:deskpilot/plugins.dart';
 import 'package:deskpilot/tile_grid.dart';
 import 'package:deskpilot/tiles.dart';
 import 'package:flutter/gestures.dart';
@@ -232,6 +233,35 @@ void main() {
     expect(added.label, 'CPU load');
     expect((added.action as StatAction).stat, 'cpuLoad');
     expect(find.byType(ButtonEditor), findsNothing, reason: 'nothing to set');
+  });
+
+  testWidgets('a PC tools button comes named, with its keys and icon', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host(editing: true));
+
+    await pickAction(tester, 'task', 'Task Manager');
+
+    final added = changed!.pages[0].buttons.last;
+    expect(added.label, 'Task Manager');
+    expect((added.action as KeysAction).combos, ['Ctrl+Shift+Esc']);
+    expect(added.icon, 'developer_board');
+  });
+
+  test('every plugin action is in one of the ten plugins or the basics', () {
+    final plugins = builtInPlugins();
+
+    expect(plugins.length, 11);
+    expect(
+      [for (final p in plugins.where((p) => !p.ready)) p.name],
+      ['Discord', 'Volume per app', 'Audio device', 'OBS Studio'],
+    );
+    expect(
+      builtInPlugins(canBeFolder: false)
+          .expand((plugin) => plugin.actions)
+          .any((action) => action.action is FolderAction),
+      isFalse,
+    );
   });
 
   testWidgets('the actions list is searchable', (tester) async {

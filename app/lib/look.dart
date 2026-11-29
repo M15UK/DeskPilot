@@ -197,6 +197,7 @@ IconData _autoIcon(ButtonAction action) => switch (action) {
   StatAction(:final stat) => switch (stat) {
     'cpuLoad' || 'cpuTemp' => Icons.memory_rounded,
     'gpuLoad' || 'gpuTemp' => Icons.developer_board_rounded,
+    'ramLoad' => Icons.storage_rounded,
     'fps' => Icons.speed_rounded,
     'fuel' => Icons.local_gas_station_rounded,
     _ => Icons.sports_motorsports_rounded,

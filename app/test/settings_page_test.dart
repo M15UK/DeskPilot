@@ -1,3 +1,4 @@
+import 'package:deskpilot/plugins.dart';
 import 'package:deskpilot/settings.dart';
 import 'package:deskpilot/settings_page.dart';
 import 'package:flutter/material.dart';
@@ -57,10 +58,24 @@ void main() {
   testWidgets('turns on full screen', (tester) async {
     await tester.pumpWidget(host());
 
+    await tester.scrollUntilVisible(find.text('Full screen'), 200);
     await tester.tap(find.text('Full screen'));
     await tester.pump();
 
     expect(saved.fullScreen, isTrue);
+  });
+
+  testWidgets('the plugins page shows which plugins are ready', (tester) async {
+    await tester.pumpWidget(host());
+
+    await tester.tap(find.text('Plugins').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PluginsPage), findsOneWidget);
+    expect(find.text('Assetto Corsa'), findsOneWidget);
+    expect(find.text('Ready'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('OBS Studio'), 200);
+    expect(find.text('Coming soon'), findsWidgets);
   });
 
   testWidgets('adds a ready Racing page', (tester) async {

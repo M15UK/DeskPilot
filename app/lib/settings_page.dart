@@ -1,4 +1,5 @@
 import 'package:deskpilot/look.dart';
+import 'package:deskpilot/plugins.dart';
 import 'package:deskpilot/settings.dart';
 import 'package:flutter/material.dart';
 
@@ -98,6 +99,19 @@ class _SettingsPageState extends State<SettingsPage> {
                     onPressed: _forget,
                     child: const Text('Forget this PC'),
                   ),
+          ),
+          _Section('Plugins'),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.extension_rounded),
+            title: const Text('Plugins'),
+            subtitle: const Text(
+              'Music, PC stats, Assetto Corsa, PC tools and more',
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const PluginsPage()),
+            ),
           ),
           _Section('Look'),
           Wrap(

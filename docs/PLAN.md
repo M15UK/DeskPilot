@@ -156,6 +156,10 @@ plugin.
   settings page opens in the editor. Plugins run as the user on the PC, so DeskPilot asks before installing
   one and lists what it can do.
 - **A plugin gallery** in the app: installed plugins, the ten built in, and a list of known free plugins.
+- **Done so far:** the actions list is grouped by plugin, and Settings has a Plugins page showing which are
+  ready. Ready: Music (plus YouTube Music's queue, playlists, shuffle and repeat through the DeskPilot browser
+  extension), PC stats, Assetto Corsa, PC tools (Windows shortcuts), Macros and Launcher. Next: Volume per
+  app, Audio device, Discord and OBS Studio, then community plugins.
 
 ## Testing
 

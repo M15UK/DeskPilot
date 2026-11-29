@@ -109,7 +109,8 @@ The app remembers your PC and connects by itself the next time you open it.
 
 Tap the pencil at the top. Then:
 
-* Tap **Add button**, give it a label and pick what it does:
+* Tap **Add button** and pick from the list. It's grouped by plugin, and the search box finds any
+  action. A button that needs more, like a key shortcut, opens its settings next:
   * **Media:** play or pause, next, previous, volume up, volume down or mute.
   * **Keys:** a key combo like `Ctrl+Shift+M`. Type several with commas, like `Ctrl+C, Alt+Tab, Ctrl+V`,
     and they run one after another as a macro.
@@ -119,6 +120,8 @@ Tap the pencil at the top. Then:
   * **Stat** with a **Sim** reading: while you drive in Assetto Corsa, your speed, RPM, gear, lap
     times, position, fuel and tyre temperatures, updated 30 times a second. The RPM gauge fills to your
     car's rev limit. Put them on a page of their own for a race dash.
+  * **PC tools:** a screenshot, snipping an area, Task Manager, the desktop, closing the app in front,
+    and saving an AMD or Xbox Game Bar instant replay.
 * Tap a button to change it, move it, or delete it.
 * Use **Add page** and **Page settings** to make pages, like one for music and one per game.
 
@@ -175,7 +178,7 @@ If a tile stays empty, the DeskPilot window says why. Two checks help:
 Until a tool is ready, its tile shows a dash and the DeskPilot window says what is missing.
 
 To run the tests, use `dotnet test agent/DeskPilot.slnx` (166 tests) and `flutter test` in the app
-folder (108 tests).
+folder (111 tests).
 
 ## Limits
 
