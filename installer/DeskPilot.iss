@@ -28,6 +28,7 @@ SolidCompression=yes
 WizardStyle=modern
 LicenseFile=..\LICENSE
 UninstallDisplayIcon={app}\DeskPilot.exe
+SetupIconFile=..\agent\DeskPilot.Agent\DeskPilot.ico
 ; Closes a running DeskPilot before updating it.
 CloseApplications=yes
 

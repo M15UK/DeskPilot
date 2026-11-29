@@ -14,6 +14,8 @@
   <PropertyGroup Condition="$(TargetFramework.Contains('-windows'))">
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- Made by art/make-icons.py; the tray icon and the installer use it too. -->
+    <ApplicationIcon>DeskPilot.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
