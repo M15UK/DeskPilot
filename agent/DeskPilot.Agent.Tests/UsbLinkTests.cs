@@ -35,15 +35,17 @@ public sealed class UsbLinkTests : IDisposable
             """);
         File.SetUnixFileMode(adb, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         var said = new List<string>();
-        var usb = new UsbLink(folder.Path, 8740, said.Add);
+        var usb = new UsbLink(folder.Path, 8740, () => "{\"deskpilot\":5}", said.Add);
 
         usb.Check();
         usb.Check();
 
         Assert.Equal(adb, usb.Adb);
-        Assert.Equal(["devices", "-s R52MA13TZSL reverse tcp:8740 tcp:8740", "devices"], File.ReadAllLines(calls));
+        var opens = "-s R52MA13TZSL shell am start -n io.github.m15uk.deskpilot/.MainActivity --es "
+            + "io.github.m15uk.deskpilot.PAIR " + Convert.ToBase64String("{\"deskpilot\":5}"u8.ToArray());
+        Assert.Equal(["devices", "-s R52MA13TZSL reverse tcp:8740 tcp:8740", opens, "devices"], File.ReadAllLines(calls));
         Assert.Equal(2, said.Count);
         Assert.Contains(said, line => line.Contains("tap Allow"));
-        Assert.Contains(said, line => line.Contains("linked the tablet R52MA13TZSL"));
+        Assert.Contains(said, line => line.Contains("linked the tablet R52MA13TZSL and opened DeskPilot"));
     }
 }

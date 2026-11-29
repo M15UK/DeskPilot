@@ -11,9 +11,11 @@ namespace DeskPilot.Agent;
 /// Google: DeskPilot downloads it when asked (Google's licence doesn't let it ship inside DeskPilot), or uses one
 /// Android Studio installed.
 /// </summary>
-public sealed partial class UsbLink(string toolsFolder, int port, Action<string> say)
+public sealed partial class UsbLink(string toolsFolder, int port, Func<string> pairing, Action<string> say)
 {
     public const string ToolsUrl = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+    const string AppActivity = "io.github.m15uk.deskpilot/.MainActivity";
+    const string PairExtra = "io.github.m15uk.deskpilot.PAIR";
     static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(4);
     static readonly TimeSpan AdbTimeout = TimeSpan.FromSeconds(10);
 
@@ -58,7 +60,13 @@ public sealed partial class UsbLink(string toolsFolder, int port, Action<string>
                 && Run(adb, "-s", serial, "reverse", $"tcp:{port}", $"tcp:{port}") is not null)
             {
                 linked.Add(serial);
-                say($"USB: linked the tablet {serial}. The DeskPilot app connects over the cable now.");
+                // DeskPilot opens on the tablet with a fresh pairing code: a tablet paired with this PC connects over the
+                // cable, and one that isn't asks to pair. The code is base64, so the tablet's shell can't misread it.
+                var opened = Run(adb, "-s", serial, "shell", "am", "start", "-n", AppActivity, "--es", PairExtra,
+                    Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(pairing())));
+                say(opened is not null && !opened.Contains("Error", StringComparison.Ordinal)
+                    ? $"USB: linked the tablet {serial} and opened DeskPilot on it."
+                    : $"USB: linked the tablet {serial}. Install the DeskPilot app on it to connect over the cable.");
             }
         }
     }

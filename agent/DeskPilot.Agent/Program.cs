@@ -78,7 +78,7 @@ _ = telemetry.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = media.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = audio.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = discord.RunAsync(app.Lifetime.ApplicationStopping);
-var usb = new UsbLink(Path.Combine(folder, "tools"), AgentServer.DefaultPort, Console.WriteLine);
+var usb = new UsbLink(Path.Combine(folder, "tools"), AgentServer.DefaultPort, NewPairingText, Console.WriteLine);
 _ = Task.Run(() => usb.RunAsync(app.Lifetime.ApplicationStopping)); // it waits on adb, so off the main thread
 
 Console.WriteLine($"DeskPilot is running on {Environment.MachineName}. Paired phones: {security.Phones.Count}.");
@@ -180,9 +180,11 @@ string? LinkDiscord(string? id, string? secret)
     return null;
 }
 
-byte[] NewPairingQr() =>
-    PairingQr.Png(PairingQr.Text(Environment.MachineName, LanAddresses(), AgentServer.DefaultPort,
-        AgentCertificate.Fingerprint(certificate), security.Codes.New()));
+byte[] NewPairingQr() => PairingQr.Png(NewPairingText());
+
+string NewPairingText() =>
+    PairingQr.Text(Environment.MachineName, LanAddresses(), AgentServer.DefaultPort,
+        AgentCertificate.Fingerprint(certificate), security.Codes.New());
 
 // Typing the secret where anyone behind you can read it isn't great, so it isn't shown.
 static string ReadHidden()

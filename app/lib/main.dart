@@ -120,8 +120,54 @@ class _DeckPageState extends State<DeckPage> {
   @override
   void initState() {
     super.initState();
+    _usb.setMethodCallHandler((call) async {
+      if (call.method == 'pairing') await _usbPairing();
+    });
     unawaited(_loadSavedPc());
     unawaited(_checkVibration());
+  }
+
+  // The PC opens DeskPilot over the USB cable with a fresh pairing code.
+  static const _usb = MethodChannel('deskpilot/usb');
+
+  /// Pairs with the PC this tablet is plugged into: straight away when it's
+  /// the paired PC, after asking when it's another (any app could ask).
+  Future<void> _usbPairing() async {
+    final String? text;
+    try {
+      text = await _usb.invokeMethod<String>('takePairing');
+    } on MissingPluginException {
+      return; // not on Android
+    }
+    final qr = text == null ? null : readPairingQr(text);
+    if (qr == null || !mounted) return;
+    if (_saved?.pc.fingerprint == qr.pc.fingerprint) {
+      if (_agent == null && !_busy) await _signIn();
+      return;
+    }
+    final pair = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Pair with ${qr.pc.name}?'),
+        content: const Text(
+          'This tablet is plugged into that PC with a USB cable. DeskPilot '
+          'connects to it over the cable.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Pair'),
+          ),
+        ],
+      ),
+    );
+    if (pair == true && mounted) {
+      await _open(qr.pc, () => AgentConnection.pair(qr));
+    }
   }
 
   Future<void> _checkVibration() async {
@@ -137,6 +183,7 @@ class _DeckPageState extends State<DeckPage> {
       _loading = false;
     });
     await _signIn();
+    await _usbPairing(); // the PC may have opened the app over USB
   }
 
   Future<void> _signIn() async {
@@ -513,7 +560,9 @@ class _DeckPageState extends State<DeckPage> {
       ),
       const SizedBox(height: 8),
       const Text(
-        'Start DeskPilot on your PC. A QR code opens there. Scan it here.',
+        'On your PC, open DeskPilot by the clock and click Pair a phone, then '
+        'scan its QR code here. Or plug this tablet into the PC with a USB '
+        'cable, with USB debugging on.',
         textAlign: TextAlign.center,
       ),
       const SizedBox(height: 24),

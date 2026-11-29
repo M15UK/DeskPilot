@@ -1,11 +1,13 @@
 package io.github.m15uk.deskpilot
 
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Base64
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -23,11 +25,27 @@ class MainActivity : FlutterActivity() {
         )
         .build()
     private var click = 0
+    // A pairing from the PC over USB, kept until the app takes it; the app asks before pairing with a new PC.
+    private var usbPairing: String? = null
+    private var usbChannel: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         click = sounds.load(this, R.raw.click, 1)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        usbPairing = pairingFrom(intent)
+        usbChannel = MethodChannel(messenger, "deskpilot/usb").apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "takePairing" -> {
+                        result.success(usbPairing)
+                        usbPairing = null
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
 
         // Keeps the screen on while DeskPilot is open, when its settings say so.
         // Android drops the flag by itself when the app goes to the background.
@@ -59,9 +77,27 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pairingFrom(intent)?.let {
+            usbPairing = it
+            usbChannel?.invokeMethod("pairing", null)
+        }
+    }
+
+    // The pairing the PC sends when it opens DeskPilot over the USB cable (adb), as base64 of the QR code's text.
+    private fun pairingFrom(intent: Intent?): String? =
+        intent?.getStringExtra(PAIR)?.let { encoded ->
+            runCatching { String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8) }.getOrNull()
+        }
+
     override fun onDestroy() {
         sounds.release()
         super.onDestroy()
+    }
+
+    companion object {
+        const val PAIR = "io.github.m15uk.deskpilot.PAIR"
     }
 
     private fun vibrator(): Vibrator? =
