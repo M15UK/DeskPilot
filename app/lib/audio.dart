@@ -234,6 +234,15 @@ class _AppSliderState extends State<_AppSlider> {
   }
 }
 
+/// Windows names outputs "Speakers (Realtek(R) Audio)": the output, then its
+/// sound card, which reads better on a line of its own.
+(String, String?) _splitName(String name) {
+  final open = name.indexOf(' (');
+  return open > 0 && name.endsWith(')')
+      ? (name.substring(0, open), name.substring(open + 2, name.length - 1))
+      : (name, null);
+}
+
 /// The PC's speakers and headsets: tap one to play through it.
 class OutputsTile extends StatelessWidget {
   const OutputsTile({super.key, required this.audio, required this.onAudio});
@@ -249,8 +258,17 @@ class OutputsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DeckLook.of(context);
-    final outputs = audio?.outputs;
     final send = onAudio;
+    // The one playing now first, so it's in sight even with many outputs.
+    final outputs = switch (audio?.outputs) {
+      final all? => [
+        for (final output in all)
+          if (output.current) output,
+        for (final output in all)
+          if (!output.current) output,
+      ],
+      null => null,
+    };
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
@@ -279,10 +297,18 @@ class OutputsTile extends StatelessWidget {
                               : Icons.speaker_rounded,
                         ),
                         title: Text(
-                          output.name,
-                          maxLines: 2,
+                          _splitName(output.name).$1,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        subtitle: switch (_splitName(output.name).$2) {
+                          final card? => Text(
+                            card,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          null => null,
+                        },
                         trailing: output.current
                             ? const Icon(
                                 Icons.check_rounded,

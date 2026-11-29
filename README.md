@@ -181,7 +181,7 @@ If a tile stays empty, the DeskPilot window says why. Two checks help:
 Until a tool is ready, its tile shows a dash and the DeskPilot window says what is missing.
 
 To run the tests, use `dotnet test agent/DeskPilot.slnx` (193 tests) and `flutter test` in the app
-folder (117 tests).
+folder (118 tests).
 
 ## Limits
 

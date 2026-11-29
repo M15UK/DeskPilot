@@ -90,13 +90,44 @@ void main() {
       host(OutputsTile(audio: _audio, onAudio: sent.add)),
     );
 
-    await tester.tap(find.text('Speakers (Realtek)'));
-    await tester.tap(find.text('Headset (HyperX)'));
+    await tester.tap(find.text('Speakers'));
+    await tester.tap(find.text('Headset'));
 
     expect(find.byIcon(Icons.headphones_rounded), findsOneWidget);
     expect(sent, [
       {'action': 'output', 'id': 'headset'},
     ], reason: 'the output playing now has nothing to switch to');
+  });
+
+  testWidgets('the output playing now comes first, names split from cards', (
+    tester,
+  ) async {
+    const outputs = AudioState(
+      outputs: [
+        AudioOutput(
+          id: 'a',
+          name: 'CABLE Input (VB-Audio Cable)',
+          current: false,
+        ),
+        AudioOutput(
+          id: 'b',
+          name: 'Realtek Digital Output (Realtek(R) Audio)',
+          current: true,
+        ),
+        AudioOutput(id: 'c', name: 'Monitor', current: false),
+      ],
+    );
+    await tester.pumpWidget(host(OutputsTile(audio: outputs, onAudio: (_) {})));
+
+    final names = [
+      for (final tile in tester.widgetList<ListTile>(find.byType(ListTile)))
+        ((tile.title! as Text).data, (tile.subtitle as Text?)?.data),
+    ];
+    expect(names, [
+      ('Realtek Digital Output', 'Realtek(R) Audio'),
+      ('CABLE Input', 'VB-Audio Cable'),
+      ('Monitor', null),
+    ]);
   });
 
   testWidgets('the tiles wait for the PC and stay still while editing', (
