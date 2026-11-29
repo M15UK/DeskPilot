@@ -63,7 +63,9 @@
     const video = document.querySelector('video');
     return {
       type: 'state',
-      title: bar?.querySelector('.title')?.textContent?.trim() ?? '',
+      // The media session's title is the one the browser hands Windows: it leaves out "(feat. ...)", which the
+      // player bar shows, and DeskPilot matches the two to know YouTube Music is the one playing.
+      title: navigator.mediaSession?.metadata?.title?.trim() || bar?.querySelector('.title')?.textContent?.trim() || '',
       playing: video ? !video.paused : false,
       repeat: repeatModes[bar?.getAttribute('repeat-mode')] ?? 'off',
       queue: queue(),
