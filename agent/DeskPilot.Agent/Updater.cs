@@ -11,8 +11,8 @@ public sealed record Update(Version Version, string Tag, string SetupUrl, string
 
 /// <summary>
 /// Updates DeskPilot from its published GitHub releases (drafts never show): finds a newer version, downloads its
-/// installer, checks it against GitHub's SHA-256, and runs it quietly. The installer closes DeskPilot, replaces it and
-/// starts it again.
+/// installer, checks it against GitHub's SHA-256, and runs it quietly. DeskPilot then quits, and the installer
+/// replaces it and starts it again.
 /// </summary>
 public sealed class Updater(HttpClient http, Action<string> say)
 {
@@ -44,7 +44,7 @@ public sealed class Updater(HttpClient http, Action<string> say)
             var update = Read(json.RootElement, Current);
             if (update is not null && update != Available)
             {
-                say($"Update: DeskPilot {update.Tag} is out. Click Update in the window to install it.");
+                say($"Update: DeskPilot {update.Tag} is out.");
             }
             return Available = update;
         }
@@ -101,9 +101,13 @@ public sealed class Updater(HttpClient http, Action<string> say)
                 }
             }
             say($"Update: installing DeskPilot {update.Tag}. DeskPilot closes and starts again by itself.");
-            // Windows asks to allow the installer, as it does for any program that changes Program Files.
-            Process.Start(new ProcessStartInfo(setup, "/SILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true })
-                ?.Dispose();
+            // Windows asks to allow the installer, as it does for any program that changes Program Files. Its log
+            // shows what happened if an update ever doesn't finish.
+            var log = Path.Combine(Path.GetTempPath(), "DeskPilot-update.log");
+            Process.Start(new ProcessStartInfo(setup, $"/SILENT /SUPPRESSMSGBOXES /NORESTART \"/LOG={log}\"")
+            {
+                UseShellExecute = true,
+            })?.Dispose();
             return null;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException

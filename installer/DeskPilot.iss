@@ -115,11 +115,14 @@ begin
   end;
 end;
 
-// An update replaces DeskPilot.exe, which DeskPilot Sensors keeps open: stop it first.
+// An update replaces DeskPilot.exe, which DeskPilot Sensors and DeskPilot itself keep open: stop both first. Closing
+// DeskPilot's window only hides it by the clock, so Windows' polite way of closing apps can't stop it. The [Run]
+// section starts both again.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
   Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "DeskPilot Sensors"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/im DeskPilot.exe /f', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
 end;

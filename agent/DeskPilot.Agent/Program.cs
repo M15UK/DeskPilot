@@ -81,15 +81,22 @@ _ = discord.RunAsync(app.Lifetime.ApplicationStopping);
 var usb = new UsbLink(Path.Combine(folder, "tools"), AgentServer.DefaultPort, NewPairingText, Console.WriteLine);
 _ = Task.Run(() => usb.RunAsync(app.Lifetime.ApplicationStopping)); // it waits on adb, so off the main thread
 var updater = new Updater(http, Console.WriteLine);
+var settingsFile = Path.Combine(folder, "settings.json");
+var settings = PcSettings.Load(settingsFile);
+var checkAgain = new SemaphoreSlim(0);
 _ = Task.Run(async () =>
 {
-    // GitHub's newest published release, at start and every 6 hours.
+    // GitHub's newest published release: at start, then as often as the settings say. Changing them checks again.
     try
     {
         while (true)
         {
-            await updater.CheckAsync(app.Lifetime.ApplicationStopping);
-            await Task.Delay(TimeSpan.FromHours(6), app.Lifetime.ApplicationStopping);
+            if (settings.Updates != UpdatePlan.Off)
+            {
+                await updater.CheckAsync(app.Lifetime.ApplicationStopping);
+            }
+            await checkAgain.WaitAsync(settings.Updates.CheckEvery() ?? Timeout.InfiniteTimeSpan,
+                app.Lifetime.ApplicationStopping);
         }
     }
     catch (OperationCanceledException)
@@ -104,7 +111,8 @@ if (inTray)
 {
     TrayApp.Run(new TrayActions(NewPairingQr, ForgetPhones, CheckFps, LinkDiscord, Status,
         () => usb.Adb is not null, () => usb.DownloadToolsAsync(http), () => updater.Available,
-        () => updater.Available is { } update ? updater.InstallAsync(update) : Task.FromResult<string?>(null)), log,
+        () => updater.Available is { } update ? updater.InstallAsync(update) : Task.FromResult<string?>(null),
+        () => updater.CheckAsync(app.Lifetime.ApplicationStopping), () => settings, ChangeSettings), log,
         minimized: args.Contains("--minimized"));
     await app.StopAsync();
     return;
@@ -176,6 +184,23 @@ void SetUpDiscord()
 
 #if WINDOWS
 // What the PC window's status cards show.
+void ChangeSettings(PcSettings changed)
+{
+    settings = changed;
+    try
+    {
+        changed.Save(settingsFile);
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        Console.WriteLine($"Settings: couldn't save them ({e.Message}). They last until DeskPilot closes.");
+    }
+    if (checkAgain.CurrentCount == 0)
+    {
+        checkAgain.Release();
+    }
+}
+
 TrayStatus Status()
 {
     var discordNow = discord.State;

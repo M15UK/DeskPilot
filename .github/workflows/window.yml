@@ -1,6 +1,7 @@
 name: Window
 
-# Pictures of the PC window on Windows, at 100% and 125% display scaling, to check how it looks before a release.
+# Checks the PC app on Windows before a release: pictures of its window at 100% and 125% display scaling, and an
+# update from the published release while it runs, the way the Update button does it.
 # Runs by hand, or on a push to a look/ branch.
 on:
   workflow_dispatch:
@@ -52,7 +53,20 @@ jobs:
             Press "Show pairing QR code"
             Start-Sleep 3
             Picture "window-$scale-qr"
+            # Settings opens a dialog, which holds up whoever clicked it, so it's clicked from a background job.
+            Start-Job -ArgumentList "Settings" -ScriptBlock {
+              param($name)
+              Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+              $condition = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $name)
+              $button = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
+                [System.Windows.Automation.TreeScope]::Descendants, $condition)
+              $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            } | Out-Null
+            Start-Sleep 8
+            Picture "window-$scale-settings"
             Stop-Process -Id $app.Id -Force
+            Get-Job | Remove-Job -Force
             Start-Sleep 3
           }
           Shoot 100
@@ -64,3 +78,50 @@ jobs:
         with:
           name: window
           path: "*.png"
+
+  update:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - name: Build an installer from this commit
+        run: |
+          dotnet publish agent/DeskPilot.Agent -c Release -r win-x64 --self-contained -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=9.9.9 -o publish
+          Move-Item publish/DeskPilot.Agent.exe publish/DeskPilot.exe
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=9.9.9" installer\DeskPilot.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install the published release and start it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern DeskPilot-Setup.exe --dir old
+          # Waits for the installer alone: -Wait would also wait for the DeskPilot it starts.
+          $setup = Start-Process old\DeskPilot-Setup.exe -PassThru `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS='
+          if (-not $setup.WaitForExit(300000)) { exit 1 }
+          Start-Sleep 5
+          if (-not (Get-Process DeskPilot -ErrorAction SilentlyContinue)) {
+            Start-Process "${env:ProgramFiles}\DeskPilot\DeskPilot.exe"
+          }
+          Start-Sleep 15
+          Get-Process DeskPilot | Format-Table Id, Path, StartTime
+      # What the Update button runs. DeskPilot must be replaced and running again afterwards.
+      - name: Update it while it runs
+        run: |
+          $before = Get-Date
+          $setup = Start-Process out\DeskPilot-Setup.exe -PassThru `
+            -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$PWD\update.log"
+          if (-not $setup.WaitForExit(300000)) { Write-Output 'The installer is still running after 5 minutes.' }
+          Start-Sleep 10
+          $version = (Get-Item "${env:ProgramFiles}\DeskPilot\DeskPilot.exe").VersionInfo.ProductVersion
+          $running = Get-Process DeskPilot -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -gt $before }
+          Write-Output "Installed version: $version"
+          $running | Format-Table Id, Path, StartTime
+          if (-not $version.StartsWith('9.9.9') -or -not $running) {
+            Get-Content update.log -Tail 60
+            exit 1
+          }
