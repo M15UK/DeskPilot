@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:deskpilot/audio.dart';
 import 'package:deskpilot/deck.dart';
+import 'package:deskpilot/discord.dart';
 import 'package:deskpilot/music_library.dart';
 import 'package:deskpilot/now_playing.dart';
 import 'package:deskpilot/pairing.dart';
@@ -168,8 +169,8 @@ class AgentConnection {
 
 /// The PC version this app needs (AgentServer.ProtocolVersion on the PC): 6
 /// keeps places and sizes in eighths of a cell, 8 keeps the volume mixer and
-/// sound output tiles in the deck.
-const neededPcVersion = 8;
+/// sound output tiles in the deck, 9 keeps Discord buttons.
+const neededPcVersion = 9;
 
 /// Something the PC sent after signing in.
 sealed class AgentEvent {
@@ -206,6 +207,13 @@ final class MediaChanged extends AgentEvent {
 }
 
 /// YouTube Music's queue and playlists, or null when it isn't open on the PC.
+/// Discord on the PC: linked or not, and your mute and deafen.
+final class DiscordChanged extends AgentEvent {
+  const DiscordChanged(this.discord);
+
+  final DiscordState? discord;
+}
+
 /// The PC's volume mixer and outputs.
 final class AudioChanged extends AgentEvent {
   const AudioChanged(this.audio);
@@ -259,6 +267,9 @@ AgentEvent readEvent(String message) {
         (json as Map<String, Object?>)['media'],
         DateTime.now(),
       ),
+    ),
+    {'type': 'discord'} => DiscordChanged(
+      DiscordState.fromJson((json as Map<String, Object?>)['discord']),
     ),
     {'type': 'audio'} => AudioChanged(
       AudioState.fromJson((json as Map<String, Object?>)['audio']),

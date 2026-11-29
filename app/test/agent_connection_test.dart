@@ -10,7 +10,7 @@ import 'fake_pc.dart';
 const hello = {'type': 'hello', 'name': 'GAMING-PC', 'version': 5};
 
 // What a PC on the current DeskPilot says.
-const currentHello = {'type': 'hello', 'name': 'GAMING-PC', 'version': 8};
+const currentHello = {'type': 'hello', 'name': 'GAMING-PC', 'version': 9};
 
 void main() {
   FakePc? pc;

@@ -6,6 +6,7 @@ import 'package:deskpilot/audio.dart';
 import 'package:deskpilot/backup.dart';
 import 'package:deskpilot/deck.dart';
 import 'package:deskpilot/deck_view.dart';
+import 'package:deskpilot/discord.dart';
 import 'package:deskpilot/feedback.dart';
 import 'package:deskpilot/look.dart';
 import 'package:deskpilot/music_library.dart';
@@ -101,6 +102,7 @@ class _DeckPageState extends State<DeckPage> {
   NowPlaying? _media;
   MusicLibrary? _music;
   AudioState? _audio;
+  DiscordState? _discord;
   String? _folder;
   // Pictures from the PC by id, and the ids already asked for.
   Map<String, Uint8List> _pictures = const {};
@@ -218,6 +220,8 @@ class _DeckPageState extends State<DeckPage> {
           _music = library;
         case AudioChanged(:final audio):
           _audio = audio;
+        case DiscordChanged(:final discord):
+          _discord = discord;
         case TelemetryChanged(:final telemetry):
           _telemetry = telemetry;
           _telemetryAt = DateTime.now();
@@ -366,6 +370,7 @@ class _DeckPageState extends State<DeckPage> {
       _media = null;
       _music = null;
       _audio = null;
+      _discord = null;
       _folder = null;
       _pictures = const {};
       _askedPictures = const {};
@@ -391,6 +396,7 @@ class _DeckPageState extends State<DeckPage> {
       _media = null;
       _music = null;
       _audio = null;
+      _discord = null;
       // Ask again after reconnecting for any picture that hadn't arrived.
       _askedPictures = const {};
       _status = 'Lost the connection to ${agent.pcName}';
@@ -570,6 +576,7 @@ class _DeckPageState extends State<DeckPage> {
                   onMusic: agent == null ? null : _musicCommand,
                   audio: _audio,
                   onAudio: agent == null ? null : _audioCommand,
+                  discord: _discord,
                   pcName: agent?.pcName,
                   tools: _barHidden(context)
                       ? [

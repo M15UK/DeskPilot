@@ -76,6 +76,9 @@ sealed class ButtonAction {
     {'kind': 'clock'} => const ClockAction(),
     {'kind': 'tyres'} => const TyresAction(),
     {'kind': 'mixer'} => const MixerAction(),
+    {'kind': 'discord', 'command': final String command}
+        when discordCommands.containsKey(command) =>
+      DiscordAction(command),
     {'kind': 'outputs'} => const OutputsAction(),
     {'kind': 'photos', 'pictures': final List<Object?> pictures}
         when pictures.every((id) => id is String) =>
@@ -154,6 +157,24 @@ final class MixerAction extends ButtonAction {
 
   @override
   Map<String, Object> toJson() => {'kind': 'mixer'};
+}
+
+/// What a Discord button can do, by the name saved in the deck.
+const discordCommands = {
+  'mute': 'Discord mute',
+  'deafen': 'Discord deafen',
+  'leave': 'Leave voice',
+};
+
+/// A Discord button: mute and deafen switch on and off and light up while
+/// on, leave leaves the voice channel.
+final class DiscordAction extends ButtonAction {
+  const DiscordAction(this.command);
+
+  final String command;
+
+  @override
+  Map<String, Object> toJson() => {'kind': 'discord', 'command': command};
 }
 
 /// A tile with the PC's speakers and headsets: a tap picks the one that plays.
@@ -754,6 +775,7 @@ String autoLabel(ButtonAction action) {
     TyresAction() => 'Tyres',
     MixerAction() => 'Volume mixer',
     OutputsAction() => 'Sound output',
+    DiscordAction(:final command) => discordCommands[command] ?? command,
     StatAction(:final stat) => _capitalized(
       (statNames[stat] ?? stat).replaceFirst('Sim: ', ''),
     ),

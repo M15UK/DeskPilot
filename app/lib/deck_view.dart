@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:deskpilot/action_picker.dart';
 import 'package:deskpilot/audio.dart';
 import 'package:deskpilot/deck.dart';
+import 'package:deskpilot/discord.dart';
 import 'package:deskpilot/editor.dart';
 import 'package:deskpilot/look.dart';
 import 'package:deskpilot/music_library.dart';
@@ -46,6 +47,7 @@ class DeckView extends StatelessWidget {
     this.onMusic,
     this.audio,
     this.onAudio,
+    this.discord,
     this.pcName,
     this.tools = const [],
     this.folder,
@@ -88,6 +90,9 @@ class DeckView extends StatelessWidget {
 
   /// Changes a volume or the output; null turns the audio tiles' controls off.
   final ValueChanged<AudioCommand>? onAudio;
+
+  /// Discord's mute and deafen, which light up the Discord buttons.
+  final DiscordState? discord;
 
   /// The PC's name for clock tiles; null while it isn't connected.
   final String? pcName;
@@ -313,11 +318,19 @@ class DeckView extends StatelessWidget {
     }
     final press = onPress;
     final opens = button.action is FolderAction;
+    // Muted or deafened: the button lights up, with the crossed out icon.
+    final on = switch (button.action) {
+      DiscordAction(command: 'mute') when discord?.muted == true =>
+        Icons.mic_off_rounded,
+      DiscordAction(command: 'deafen') when discord?.deafened == true =>
+        Icons.headset_off_rounded,
+      _ => null,
+    };
     return KeyTile(
-      icon: buttonIcon(button),
+      icon: button.icon == null && on != null ? on : buttonIcon(button),
       label: button.label,
       color: buttonColor(button),
-      style: button.style,
+      style: on != null ? 'solid' : button.style,
       show: button.show,
       picture: pictures[button.image],
       onTap:

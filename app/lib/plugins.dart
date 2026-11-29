@@ -144,7 +144,14 @@ List<Plugin> builtInPlugins({bool canBeFolder = true}) => [
     name: 'Discord',
     icon: Icons.headset_mic_rounded,
     color: deckColors['purple']!,
-    about: 'Mute, deafen, push to talk and join voice.',
+    about:
+        'Mute and deafen buttons that light up while on, and leaving '
+        'voice. Link Discord once: type discord in the DeskPilot window on '
+        'your PC.',
+    actions: [
+      for (final MapEntry(:key, :value) in discordCommands.entries)
+        _action(value, DiscordAction(key)),
+    ],
   ),
   Plugin(
     name: 'Volume per app',

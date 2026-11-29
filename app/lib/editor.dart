@@ -103,6 +103,7 @@ class _ButtonEditorState extends State<ButtonEditor>
     OpenAction() => 'open',
     StatAction() => 'stat',
     FolderAction() => 'folder',
+    DiscordAction() => 'discord',
     MusicAction() ||
     ClockAction() ||
     PhotosAction() ||
@@ -136,6 +137,10 @@ class _ButtonEditorState extends State<ButtonEditor>
   late String _media = switch (_initial) {
     MediaAction(:final media) => media,
     _ => 'playPause',
+  };
+  late String _discord = switch (_initial) {
+    DiscordAction(:final command) => command,
+    _ => 'mute',
   };
   // Null means automatic: picked from what the button does.
   late String? _icon = widget.button?.icon;
@@ -208,6 +213,7 @@ class _ButtonEditorState extends State<ButtonEditor>
     ),
     'open' => OpenAction(_target.text.trim()),
     'stat' => StatAction(_stat, _style),
+    'discord' => DiscordAction(_discord),
     'folder' => FolderAction(switch (_initial) {
       FolderAction(:final buttons) => buttons,
       _ => const [],
@@ -511,12 +517,20 @@ class _ButtonEditorState extends State<ButtonEditor>
                             'stat': 'Stat',
                             if (widget.canBeFolder) 'folder': 'Folder',
                             'widget': 'Widget',
+                            'discord': 'Discord',
                           },
                           selected: _kind,
                           onSelect: (kind) =>
                               setState(() => _kind = kind ?? _kind),
                         ),
                       switch (_kind) {
+                        'discord' => OptionChips(
+                          title: 'Discord',
+                          choices: discordCommands,
+                          selected: _discord,
+                          onSelect: (picked) =>
+                              setState(() => _discord = picked ?? _discord),
+                        ),
                         'widget' => Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 12,

@@ -158,9 +158,10 @@ plugin.
 - **A plugin gallery** in the app: installed plugins, the ten built in, and a list of known free plugins.
 - **Done so far:** the actions list is grouped by plugin, and Settings has a Plugins page showing which are
   ready. Ready: Music (plus YouTube Music's queue, playlists, shuffle and repeat through the DeskPilot browser
-  extension), PC stats, Assetto Corsa, PC tools (Windows shortcuts), Macros, Launcher, Volume per app (a
-  mixer tile from Windows' Core Audio) and Audio device (a sound output tile). Next: Discord and OBS Studio,
-  then community plugins.
+  extension), PC stats, Assetto Corsa, PC tools (Windows shortcuts), Macros, Launcher, Volume per app (a mixer
+  tile from Windows' Core Audio), Audio device (a sound output tile) and Discord (mute, deafen and leave voice
+  through Discord's local link, signed in with your own Discord app). Next: OBS Studio, then community
+  plugins.
 
 ## Testing
 

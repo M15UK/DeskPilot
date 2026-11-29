@@ -2,6 +2,9 @@ using System.Diagnostics;
 
 namespace DeskPilot.Agent;
 
+/// <summary>A button that couldn't run, with a message for the phone, like "Discord isn't open on your PC."</summary>
+public sealed class ActionFailedException(string message) : Exception(message);
+
 /// <summary>Runs what a deck button does, on this PC.</summary>
 public static class Actions
 {

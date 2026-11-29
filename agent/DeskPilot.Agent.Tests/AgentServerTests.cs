@@ -83,6 +83,19 @@ public sealed class HandleTests : IDisposable
     }
 
     [Fact]
+    public async Task AButtonThatCannotRunSaysWhyOnThePhone()
+    {
+        decks.Save(new Deck([new DeckPage("Main", [new DeckButton("mute", "Mute", new DiscordAction("mute"))])]));
+
+        var reply = await HandleAsync("""{"type":"press","id":"mute"}""",
+            _ => throw new ActionFailedException("Discord isn't open on your PC."));
+
+        using var error = JsonDocument.Parse(reply!);
+        Assert.Equal("error", error.RootElement.GetProperty("type").GetString());
+        Assert.Equal("Discord isn't open on your PC.", error.RootElement.GetProperty("message").GetString());
+    }
+
+    [Fact]
     public async Task PressingAButtonThatIsGoneSaysSo()
     {
         var reply = await HandleAsync("""{"type":"press","id":"gone"}""");
@@ -170,7 +183,8 @@ public class ServerTests : IAsyncLifetime
             {
                 audioChanges.Writer.TryWrite(change);
                 return null;
-            }),
+            }, new DiscordLink(Path.Combine(folder.Path, "discord.json"), _ => Task.FromResult<Stream?>(null),
+                new HttpClient(), TimeProvider.System, _ => { })),
             extensionPort: 0);
         await app.StartAsync();
         var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses;
@@ -199,7 +213,7 @@ public class ServerTests : IAsyncLifetime
             using var hello = await ReceiveJsonAsync(phone);
             Assert.Equal("hello", Type(hello));
             Assert.Equal(Environment.MachineName, hello.RootElement.GetProperty("name").GetString());
-            Assert.Equal(8, hello.RootElement.GetProperty("version").GetInt32());
+            Assert.Equal(9, hello.RootElement.GetProperty("version").GetInt32());
             using var deck = await ReceiveJsonAsync(phone);
             Assert.Equal("deck", Type(deck));
         }
@@ -399,12 +413,12 @@ public class ServerTests : IAsyncLifetime
         return phone;
     }
 
-    /// <summary>Pairs a new phone and reads its paired, hello, deck and music messages.</summary>
+    /// <summary>Pairs a new phone and reads its paired, hello, deck, music and discord messages.</summary>
     async Task<ClientWebSocket> SignedInPhoneAsync()
     {
         var phone = await ConnectAsync();
         await SendAsync(phone, new { type = "pair", code = security.Codes.New() });
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 5; i++)
         {
             (await ReceiveJsonAsync(phone)).Dispose();
         }

@@ -24,6 +24,7 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
     string? sentMusic;
     // The mixer is read each second and rarely changes: pass on only changes.
     string? sentAudio;
+    string? sentDiscord;
 
     public async Task RunAsync(IPAddress? address)
     {
@@ -56,10 +57,12 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
         services.Media.Updated += OnMedia;
         services.YouTubeMusic.Changed += OnMusic;
         services.Audio.Updated += OnAudio;
+        services.Discord.Changed += OnDiscord;
         try
         {
             await SendAsync(AgentServer.DeckMessage(services.Decks.Current));
             OnMusic(services.YouTubeMusic.State);
+            OnDiscord(services.Discord.State);
             while (await ReceiveAsync(AgentServer.MaxMessageBytes, cancel) is { } message)
             {
                 if (await HandleSafelyAsync(message) is { } reply)
@@ -70,6 +73,7 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
         }
         finally
         {
+            services.Discord.Changed -= OnDiscord;
             services.Audio.Updated -= OnAudio;
             services.YouTubeMusic.Changed -= OnMusic;
             services.Media.Updated -= OnMedia;
@@ -111,6 +115,15 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
     {
         var json = AgentServer.MusicMessage(music);
         if (Interlocked.Exchange(ref sentMusic, json) != json)
+        {
+            _ = SendQuietlyAsync(json);
+        }
+    }
+
+    void OnDiscord(DiscordState discord)
+    {
+        var json = AgentServer.DiscordMessage(discord);
+        if (Interlocked.Exchange(ref sentDiscord, json) != json)
         {
             _ = SendQuietlyAsync(json);
         }

@@ -144,6 +144,20 @@ button on the music card, then tap a song or a playlist to play it.
 The extension only talks to DeskPilot on the same PC. Your playlists show when you're signed in to
 YouTube Music in that browser.
 
+### Discord buttons
+
+The Discord plugin has mute and deafen buttons that light up while on, and a button to leave voice. Discord
+only lets an app control your voice when it's your own app, so link it once:
+
+1. Open <https://discord.com/developers/applications>, click **New Application** and name it DeskPilot.
+2. On its **OAuth2** page, add `http://127.0.0.1` under **Redirects** and save. Copy the **Client ID**, then
+   click **Reset Secret** and copy the **Client Secret**.
+3. In the DeskPilot window on your PC, type `discord` and press Enter, then paste the two. The secret stays
+   hidden and is saved where only your Windows user can read it.
+4. Discord asks if DeskPilot may control your voice. Click **Authorize**.
+
+DeskPilot remembers the sign in. Discord lets only one app change your voice settings at a time.
+
 ### CPU temperature and FPS
 
 Both need a one time setup on your PC.
@@ -180,8 +194,8 @@ If a tile stays empty, the DeskPilot window says why. Two checks help:
 
 Until a tool is ready, its tile shows a dash and the DeskPilot window says what is missing.
 
-To run the tests, use `dotnet test agent/DeskPilot.slnx` (193 tests) and `flutter test` in the app
-folder (118 tests).
+To run the tests, use `dotnet test agent/DeskPilot.slnx` (206 tests) and `flutter test` in the app
+folder (122 tests).
 
 ## Limits
 

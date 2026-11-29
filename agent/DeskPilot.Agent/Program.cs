@@ -24,21 +24,27 @@ var nowPlaying = new NowPlayingReader(TimeProvider.System);
 var youTubeMusic = new YouTubeMusic();
 var media = new Feed<NowPlaying>(TimeSpan.FromSeconds(1), () => nowPlaying.Read()?.With(youTubeMusic.State));
 var audio = new Feed<AudioState>(TimeSpan.FromSeconds(1), AudioMixer.Read);
+using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+var discord = new DiscordLink(Path.Combine(folder, "discord.json"), DiscordIpc.ConnectAsync, http,
+    TimeProvider.System, Console.WriteLine);
 
 var app = AgentServer.Create(AgentServer.DefaultPort,
     new AgentServices(security, decks, stats, telemetry, media, new ImageStore(Path.Combine(folder, "images")),
-        Actions.RunAsync, youTubeMusic, command => youTubeMusic.RunAsync(command, media.Latest, nowPlaying.Seek),
-        audio, AudioMixer.Run),
+        action => action is DiscordAction button ? discord.RunAsync(button.Command) : Actions.RunAsync(action),
+        youTubeMusic, command => youTubeMusic.RunAsync(command, media.Latest, nowPlaying.Seek),
+        audio, AudioMixer.Run, discord),
     YouTubeMusic.Port);
 await app.StartAsync();
 _ = stats.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = telemetry.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = media.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = audio.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
+_ = discord.RunAsync(app.Lifetime.ApplicationStopping);
 
 Console.WriteLine($"DeskPilot is running on {Environment.MachineName}. Paired phones: {security.Phones.Count}.");
 Console.WriteLine("Press Enter to pair a phone. Type forget and press Enter to unpair every phone. Press Ctrl+C to stop.");
 Console.WriteLine("Type fps and press Enter, then switch to your game, to see what FPS measures.");
+Console.WriteLine("Type discord and press Enter to link Discord for the mute and deafen buttons.");
 if (security.Phones.Count == 0)
 {
     ShowPairingQr();
@@ -58,6 +64,10 @@ void ReadCommands()
                 Thread.Sleep(TimeSpan.FromSeconds(5));
                 Console.WriteLine(fps.Describe());
             }
+            else if (line.Trim().Equals("discord", StringComparison.OrdinalIgnoreCase))
+            {
+                SetUpDiscord();
+            }
             else if (line.Trim().Equals("forget", StringComparison.OrdinalIgnoreCase))
             {
                 // shortcut: a phone that is connected right now stays connected until it reconnects.
@@ -74,6 +84,48 @@ void ReadCommands()
             Console.WriteLine($"That did not work: {e.Message}");
         }
     }
+}
+
+void SetUpDiscord()
+{
+    Console.WriteLine("Discord only lets an app control your voice when it's your own app. Make one, free:");
+    Console.WriteLine("  1. Open https://discord.com/developers/applications and click New Application.");
+    Console.WriteLine($"  2. On its OAuth2 page, add the redirect {DiscordLink.RedirectUri} and save.");
+    Console.WriteLine("  3. Copy the Client ID, then click Reset Secret and copy the Client Secret.");
+    Console.Write("Client ID: ");
+    var id = Console.ReadLine()?.Trim();
+    Console.Write("Client secret (it stays hidden as you type): ");
+    var secret = ReadHidden().Trim();
+    if (!DiscordSettings.IsClientId(id) || !DiscordSettings.IsSecret(secret))
+    {
+        Console.WriteLine("That doesn't look like a client ID and secret. Type discord to try again.");
+        return;
+    }
+    discord.Configure(id!, secret);
+    Console.WriteLine("Saved, only for your Windows user. Open Discord, then click Authorize when it asks.");
+}
+
+// Typing the secret where anyone behind you can read it isn't great, so it isn't shown.
+static string ReadHidden()
+{
+    if (Console.IsInputRedirected)
+    {
+        return Console.ReadLine() ?? "";
+    }
+    var text = new System.Text.StringBuilder();
+    while (Console.ReadKey(intercept: true) is var key && key.Key != ConsoleKey.Enter)
+    {
+        if (key.Key == ConsoleKey.Backspace)
+        {
+            text.Length = Math.Max(0, text.Length - 1);
+        }
+        else if (!char.IsControl(key.KeyChar))
+        {
+            text.Append(key.KeyChar);
+        }
+    }
+    Console.WriteLine();
+    return text.ToString();
 }
 
 void ShowPairingQr()

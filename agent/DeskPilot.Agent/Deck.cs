@@ -18,6 +18,7 @@ namespace DeskPilot.Agent;
 [JsonDerivedType(typeof(TyresAction), "tyres")]
 [JsonDerivedType(typeof(MixerAction), "mixer")]
 [JsonDerivedType(typeof(OutputsAction), "outputs")]
+[JsonDerivedType(typeof(DiscordAction), "discord")]
 public abstract record ButtonAction;
 
 /// <summary>A media key: playPause, next, previous, volumeUp, volumeDown or mute.</summary>
@@ -63,6 +64,9 @@ public sealed record MixerAction : ButtonAction;
 
 /// <summary>A tile with the speakers and headsets, where a tap picks the one that plays.</summary>
 public sealed record OutputsAction : ButtonAction;
+
+/// <summary>A Discord button: mute and deafen switch on and off, leave leaves the voice channel.</summary>
+public sealed record DiscordAction(string Command) : ButtonAction;
 
 /// <summary>A tile that shows pictures from the <see cref="ImageStore"/> in turn, like a photo frame.</summary>
 public sealed record PhotosAction(IReadOnlyList<string> Pictures) : ButtonAction
@@ -306,6 +310,7 @@ public sealed record Deck(IReadOnlyList<DeckPage> Pages)
         StatAction stat => (PcStats.Names.Contains(stat.Stat) || SimTelemetry.Names.Contains(stat.Stat))
             && StatAction.Styles.Contains(stat.Style),
         MusicAction or ClockAction or TyresAction or MixerAction or OutputsAction => true,
+        DiscordAction discord => DiscordLink.Commands.Contains(discord.Command),
         PhotosAction photos => photos.Pictures.Count <= PhotosAction.MaxPictures
             && photos.Pictures.All(ImageStore.IsId),
         _ => false,

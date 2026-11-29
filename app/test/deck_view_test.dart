@@ -254,7 +254,7 @@ void main() {
     expect(plugins.length, 11);
     expect(
       [for (final p in plugins.where((p) => !p.ready)) p.name],
-      ['Discord', 'OBS Studio'],
+      ['OBS Studio'],
     );
     expect(
       builtInPlugins(canBeFolder: false)
