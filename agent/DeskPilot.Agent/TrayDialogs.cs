@@ -29,9 +29,15 @@ sealed class SettingsDialog : Form
         StartPosition = FormStartPosition.CenterParent;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Padding = this.Pad(24, 16, 24, 20);
 
-        var layout = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        // The space around the content is the layout's own: a window that sizes itself to fit ignores its padding.
+        var layout = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Padding = this.Pad(24, 20, 24, 20),
+        };
         layout.Controls.Add(Heading("UPDATES", top: 0));
         foreach (var (plan, text) in Plans)
         {
