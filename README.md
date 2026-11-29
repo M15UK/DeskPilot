@@ -122,6 +122,9 @@ Tap the pencil at the top. Then:
     car's rev limit. Put them on a page of their own for a race dash.
   * **PC tools:** a screenshot, snipping an area, Task Manager, the desktop, closing the app in front,
     and saving an AMD or Xbox Game Bar instant replay.
+  * **Volume per app:** a mixer tile with a slider and mute for each app making sound, like the game,
+    Discord and the browser.
+  * **Audio device:** a sound output tile. Tap your headset or speakers to play through it.
 * Tap a button to change it, move it, or delete it.
 * Use **Add page** and **Page settings** to make pages, like one for music and one per game.
 
@@ -177,8 +180,8 @@ If a tile stays empty, the DeskPilot window says why. Two checks help:
 
 Until a tool is ready, its tile shows a dash and the DeskPilot window says what is missing.
 
-To run the tests, use `dotnet test agent/DeskPilot.slnx` (173 tests) and `flutter test` in the app
-folder (111 tests).
+To run the tests, use `dotnet test agent/DeskPilot.slnx` (193 tests) and `flutter test` in the app
+folder (117 tests).
 
 ## Limits
 

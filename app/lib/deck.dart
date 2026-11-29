@@ -75,6 +75,8 @@ sealed class ButtonAction {
     {'kind': 'music'} => const MusicAction(),
     {'kind': 'clock'} => const ClockAction(),
     {'kind': 'tyres'} => const TyresAction(),
+    {'kind': 'mixer'} => const MixerAction(),
+    {'kind': 'outputs'} => const OutputsAction(),
     {'kind': 'photos', 'pictures': final List<Object?> pictures}
         when pictures.every((id) => id is String) =>
       PhotosAction(List.unmodifiable(pictures.cast<String>())),
@@ -144,6 +146,22 @@ final class TyresAction extends ButtonAction {
 
   @override
   Map<String, Object> toJson() => {'kind': 'tyres'};
+}
+
+/// A tile with a volume slider and mute for each app making sound on the PC.
+final class MixerAction extends ButtonAction {
+  const MixerAction();
+
+  @override
+  Map<String, Object> toJson() => {'kind': 'mixer'};
+}
+
+/// A tile with the PC's speakers and headsets: a tap picks the one that plays.
+final class OutputsAction extends ButtonAction {
+  const OutputsAction();
+
+  @override
+  Map<String, Object> toJson() => {'kind': 'outputs'};
 }
 
 /// A tile that shows [pictures] in turn, like a photo frame.
@@ -734,6 +752,8 @@ String autoLabel(ButtonAction action) {
     ClockAction() => 'Clock',
     PhotosAction() => 'Photos',
     TyresAction() => 'Tyres',
+    MixerAction() => 'Volume mixer',
+    OutputsAction() => 'Sound output',
     StatAction(:final stat) => _capitalized(
       (statNames[stat] ?? stat).replaceFirst('Sim: ', ''),
     ),

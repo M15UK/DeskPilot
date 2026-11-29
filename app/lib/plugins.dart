@@ -151,12 +151,14 @@ List<Plugin> builtInPlugins({bool canBeFolder = true}) => [
     icon: Icons.tune_rounded,
     color: deckColors['green']!,
     about: 'A slider and mute for each app: the game, Discord, the browser.',
+    actions: [_action('Volume mixer', const MixerAction(), cells: (3, 2))],
   ),
   Plugin(
     name: 'Audio device',
     icon: Icons.speaker_rounded,
     color: deckColors['teal']!,
     about: 'Switch between your headset and speakers in one tap.',
+    actions: [_action('Sound output', const OutputsAction(), cells: (2, 2))],
   ),
   Plugin(
     name: 'OBS Studio',

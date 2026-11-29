@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:deskpilot/agent_connection.dart';
+import 'package:deskpilot/audio.dart';
 import 'package:deskpilot/backup.dart';
 import 'package:deskpilot/deck.dart';
 import 'package:deskpilot/deck_view.dart';
@@ -99,6 +100,7 @@ class _DeckPageState extends State<DeckPage> {
   Map<String, List<double>> _history = const {};
   NowPlaying? _media;
   MusicLibrary? _music;
+  AudioState? _audio;
   String? _folder;
   // Pictures from the PC by id, and the ids already asked for.
   Map<String, Uint8List> _pictures = const {};
@@ -214,6 +216,8 @@ class _DeckPageState extends State<DeckPage> {
           _media = media?.withCoverFrom(_media);
         case MusicChanged(:final library):
           _music = library;
+        case AudioChanged(:final audio):
+          _audio = audio;
         case TelemetryChanged(:final telemetry):
           _telemetry = telemetry;
           _telemetryAt = DateTime.now();
@@ -361,6 +365,7 @@ class _DeckPageState extends State<DeckPage> {
       _history = const {};
       _media = null;
       _music = null;
+      _audio = null;
       _folder = null;
       _pictures = const {};
       _askedPictures = const {};
@@ -385,6 +390,7 @@ class _DeckPageState extends State<DeckPage> {
       _telemetry = const {};
       _media = null;
       _music = null;
+      _audio = null;
       // Ask again after reconnecting for any picture that hadn't arrived.
       _askedPictures = const {};
       _status = 'Lost the connection to ${agent.pcName}';
@@ -416,6 +422,11 @@ class _DeckPageState extends State<DeckPage> {
   void _musicCommand(MusicCommand command) {
     _feedback();
     _agent?.music(command);
+  }
+
+  void _audioCommand(AudioCommand command) {
+    _feedback();
+    _agent?.audio(command);
   }
 
   Future<void> _openSettings() => Navigator.of(context).push(
@@ -557,6 +568,8 @@ class _DeckPageState extends State<DeckPage> {
                   onMediaKey: agent == null ? null : _mediaKey,
                   music: _music,
                   onMusic: agent == null ? null : _musicCommand,
+                  audio: _audio,
+                  onAudio: agent == null ? null : _audioCommand,
                   pcName: agent?.pcName,
                   tools: _barHidden(context)
                       ? [

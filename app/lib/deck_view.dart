@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:deskpilot/action_picker.dart';
+import 'package:deskpilot/audio.dart';
 import 'package:deskpilot/deck.dart';
 import 'package:deskpilot/editor.dart';
 import 'package:deskpilot/look.dart';
@@ -43,6 +44,8 @@ class DeckView extends StatelessWidget {
     this.onMediaKey,
     this.music,
     this.onMusic,
+    this.audio,
+    this.onAudio,
     this.pcName,
     this.tools = const [],
     this.folder,
@@ -79,6 +82,12 @@ class DeckView extends StatelessWidget {
 
   /// Seeks, shuffles, repeats or plays a song; null turns these off.
   final ValueChanged<MusicCommand>? onMusic;
+
+  /// The PC's volume mixer and outputs, for the audio tiles.
+  final AudioState? audio;
+
+  /// Changes a volume or the output; null turns the audio tiles' controls off.
+  final ValueChanged<AudioCommand>? onAudio;
 
   /// The PC's name for clock tiles; null while it isn't connected.
   final String? pcName;
@@ -264,6 +273,14 @@ class DeckView extends StatelessWidget {
       ),
       ClockAction() => ClockTile(pcName: pcName, stats: stats),
       TyresAction() => TyresTile(stats: stats),
+      MixerAction() => MixerTile(
+        audio: audio,
+        onAudio: editing ? null : onAudio,
+      ),
+      OutputsAction() => OutputsTile(
+        audio: audio,
+        onAudio: editing ? null : onAudio,
+      ),
       PhotosAction(pictures: final ids) => PhotosTile(
         pictures: [for (final id in ids) ?pictures[id]],
       ),

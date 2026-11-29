@@ -143,6 +143,9 @@ public class ServerTests : IAsyncLifetime
     Feed<NowPlaying> media = null!;
     NowPlaying? song;
     readonly YouTubeMusic youTubeMusic = new();
+    Feed<AudioState> audio = null!;
+    AudioState? mixer;
+    readonly Channel<AudioCommand> audioChanges = Channel.CreateUnbounded<AudioCommand>();
     WebApplication app = null!;
     Uri uri = null!;
     Uri extensionUri = null!;
@@ -158,11 +161,17 @@ public class ServerTests : IAsyncLifetime
         telemetry = new Feed<SimTelemetry>(TimeSpan.FromMilliseconds(33), () => car);
         media = new Feed<NowPlaying>(TimeSpan.FromSeconds(1), () => song);
         var images = new ImageStore(Path.Combine(folder.Path, "images"));
+        audio = new Feed<AudioState>(TimeSpan.FromSeconds(1), () => mixer);
         app = AgentServer.Create(port: 0, new AgentServices(security, decks, stats, telemetry, media, images, action =>
-        {
-            ran.Writer.TryWrite(action);
-            return Task.CompletedTask;
-        }, youTubeMusic, command => youTubeMusic.RunAsync(command, media.Latest, _ => false)), extensionPort: 0);
+            {
+                ran.Writer.TryWrite(action);
+                return Task.CompletedTask;
+            }, youTubeMusic, command => youTubeMusic.RunAsync(command, media.Latest, _ => false), audio, change =>
+            {
+                audioChanges.Writer.TryWrite(change);
+                return null;
+            }),
+            extensionPort: 0);
         await app.StartAsync();
         var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses;
         uri = new Uri($"wss://127.0.0.1:{new Uri(addresses.First(a => a.StartsWith("https:"))).Port}/ws");
@@ -190,7 +199,7 @@ public class ServerTests : IAsyncLifetime
             using var hello = await ReceiveJsonAsync(phone);
             Assert.Equal("hello", Type(hello));
             Assert.Equal(Environment.MachineName, hello.RootElement.GetProperty("name").GetString());
-            Assert.Equal(7, hello.RootElement.GetProperty("version").GetInt32());
+            Assert.Equal(8, hello.RootElement.GetProperty("version").GetInt32());
             using var deck = await ReceiveJsonAsync(phone);
             Assert.Equal("deck", Type(deck));
         }
@@ -304,6 +313,26 @@ public class ServerTests : IAsyncLifetime
         Assert.Equal("glEiPXAYE-U", shared.GetProperty("queue")[0].GetProperty("id").GetString());
         Assert.Equal("Gym", shared.GetProperty("playlists")[0].GetProperty("title").GetString());
         Assert.Equal("""{"type":"playPlaylist","id":"PL123"}""", command.RootElement.GetRawText());
+    }
+
+    [Fact]
+    public async Task ThePhoneGetsTheMixerOnceAndChangesAnAppsVolume()
+    {
+        using var phone = await SignedInPhoneAsync();
+        mixer = new AudioState(
+            [new AppVolume("brave", "Brave Browser", 80, Muted: false)],
+            [new AudioOutput("{0.0.0.00000000}.{speakers}", "Speakers", Current: true)]);
+
+        audio.Tick();
+        audio.Tick(); // nothing changed: nothing is sent
+        using var update = await ReceiveJsonAsync(phone);
+        await SendAsync(phone, new { type = "audio", action = "volume", app = "brave", volume = 35 });
+
+        Assert.Equal("audio", Type(update));
+        var shared = update.RootElement.GetProperty("audio");
+        Assert.Equal("Brave Browser", shared.GetProperty("apps")[0].GetProperty("name").GetString());
+        Assert.True(shared.GetProperty("outputs")[0].GetProperty("current").GetBoolean());
+        Assert.Equal(new AudioCommand("volume", "brave", Volume: 35), await audioChanges.Reader.ReadAsync(Timeout()));
     }
 
     [Theory]

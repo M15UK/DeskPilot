@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:deskpilot/audio.dart';
 import 'package:deskpilot/choices.dart';
 import 'package:deskpilot/deck.dart';
 import 'package:deskpilot/look.dart';
@@ -105,13 +106,17 @@ class _ButtonEditorState extends State<ButtonEditor>
     MusicAction() ||
     ClockAction() ||
     PhotosAction() ||
-    TyresAction() => 'widget',
+    TyresAction() ||
+    MixerAction() ||
+    OutputsAction() => 'widget',
     _ => 'media',
   };
   late String _widget = switch (_initial) {
     ClockAction() => 'clock',
     PhotosAction() => 'photos',
     TyresAction() => 'tyres',
+    MixerAction() => 'mixer',
+    OutputsAction() => 'outputs',
     _ => 'music',
   };
   late List<String> _photos = switch (_initial) {
@@ -210,6 +215,8 @@ class _ButtonEditorState extends State<ButtonEditor>
     'widget' => switch (_widget) {
       'clock' => const ClockAction(),
       'tyres' => const TyresAction(),
+      'mixer' => const MixerAction(),
+      'outputs' => const OutputsAction(),
       'photos' => PhotosAction(List.unmodifiable(_photos)),
       _ => const MusicAction(),
     },
@@ -358,6 +365,8 @@ class _ButtonEditorState extends State<ButtonEditor>
           MusicAction() => const NowPlayingCard(media: null, onKey: null),
           ClockAction() => const ClockTile(pcName: null, stats: {}),
           TyresAction() => const TyresTile(stats: {}),
+          MixerAction() => const MixerTile(audio: null, onAudio: null),
+          OutputsAction() => const OutputsTile(audio: null, onAudio: null),
           PhotosAction() => PhotosTile(pictures: _photoPictures),
           final StatAction stat => StatTile(
             label: button.label,
@@ -519,6 +528,8 @@ class _ButtonEditorState extends State<ButtonEditor>
                                 'clock': 'Clock',
                                 'photos': 'Photos',
                                 'tyres': 'Tyres',
+                                'mixer': 'Volume mixer',
+                                'outputs': 'Sound output',
                               },
                               selected: _widget,
                               onSelect: (picked) => setState(() {

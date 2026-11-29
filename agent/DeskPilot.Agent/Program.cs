@@ -23,15 +23,18 @@ var telemetry = new Feed<SimTelemetry>(TimeSpan.FromMilliseconds(33), assettoCor
 var nowPlaying = new NowPlayingReader(TimeProvider.System);
 var youTubeMusic = new YouTubeMusic();
 var media = new Feed<NowPlaying>(TimeSpan.FromSeconds(1), () => nowPlaying.Read()?.With(youTubeMusic.State));
+var audio = new Feed<AudioState>(TimeSpan.FromSeconds(1), AudioMixer.Read);
 
 var app = AgentServer.Create(AgentServer.DefaultPort,
     new AgentServices(security, decks, stats, telemetry, media, new ImageStore(Path.Combine(folder, "images")),
-        Actions.RunAsync, youTubeMusic, command => youTubeMusic.RunAsync(command, media.Latest, nowPlaying.Seek)),
+        Actions.RunAsync, youTubeMusic, command => youTubeMusic.RunAsync(command, media.Latest, nowPlaying.Seek),
+        audio, AudioMixer.Run),
     YouTubeMusic.Port);
 await app.StartAsync();
 _ = stats.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = telemetry.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = media.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
+_ = audio.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 
 Console.WriteLine($"DeskPilot is running on {Environment.MachineName}. Paired phones: {security.Phones.Count}.");
 Console.WriteLine("Press Enter to pair a phone. Type forget and press Enter to unpair every phone. Press Ctrl+C to stop.");

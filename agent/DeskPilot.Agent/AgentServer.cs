@@ -18,7 +18,9 @@ public sealed record AgentServices(
     ImageStore Images,
     Func<ButtonAction, Task> Run,
     YouTubeMusic YouTubeMusic,
-    Func<MusicCommand, Task<string?>> Music);
+    Func<MusicCommand, Task<string?>> Music,
+    Feed<AudioState> Audio,
+    Func<AudioCommand, string?> SetAudio);
 
 /// <summary>The result of a phone's first message: whether it may stay, and what to send it.</summary>
 public sealed record SignInResult(bool Allowed, IReadOnlyList<string> Replies);
@@ -31,10 +33,10 @@ public static class AgentServer
     public const int MaxMessageBytes = 1024 * 1024;
     /// <summary>
     /// Sent in hello, so a phone can tell when the PC is older than it is: 6 added places and sizes in eighths of a
-    /// cell, 7 added seeking, shuffle, repeat, the YouTube Music queue and playlists. The pairing QR code has its own
-    /// version, <see cref="PairingQr.Version"/>.
+    /// cell, 7 added seeking, shuffle, repeat, the YouTube Music queue and playlists, 8 added the volume mixer and
+    /// audio outputs tiles. The pairing QR code has its own version, <see cref="PairingQr.Version"/>.
     /// </summary>
-    public const int ProtocolVersion = 7;
+    public const int ProtocolVersion = 8;
 
     /// <summary>
     /// Phones connect to <paramref name="port"/> over TLS from the network. The DeskPilot browser extension connects
@@ -113,7 +115,8 @@ public static class AgentServer
 
     /// <summary>Runs one message from a signed in phone and returns the reply, or null when there is none.</summary>
     public static async Task<string?> HandleAsync(ReadOnlyMemory<byte> message, DeckStore decks, ImageStore images,
-        Func<ButtonAction, Task> run, Func<MusicCommand, Task<string?>>? music = null)
+        Func<ButtonAction, Task> run, Func<MusicCommand, Task<string?>>? music = null,
+        Func<AudioCommand, string?>? audio = null)
     {
         var request = ParseObject(message.Span);
         switch (Text(request, "type"))
@@ -126,6 +129,8 @@ public static class AgentServer
                 return await RunAsync(run, new MediaAction(key));
             case "music" when music is not null && request is { } body && MusicCommand.Read(body) is { } command:
                 return await music(command) is { } failed ? Error(failed) : null;
+            case "audio" when audio is not null && request is { } body && AudioCommand.Read(body) is { } change:
+                return audio(change) is { } refused ? Error(refused) : null;
             case "saveImage" when Text(request, "id") is { } id && Text(request, "data") is { } data:
                 return SaveImage(images, id, data);
             case "getImage" when Text(request, "id") is { } id:
@@ -194,6 +199,10 @@ public static class AgentServer
             type = "music",
             music = music is null ? null : new { music.Queue, music.Playlists },
         }, PcStats.Json);
+
+    /// <summary>The volume mixer's apps and the outputs; sent when they change.</summary>
+    public static string AudioMessage(AudioState audio) =>
+        JsonSerializer.Serialize(new { type = "audio", audio }, PcStats.Json);
 
     internal static string Error(string message) => JsonSerializer.Serialize(new { type = "error", message });
 

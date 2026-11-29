@@ -22,6 +22,8 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
     string? sentCoverId;
     // The extension sends its state every 20 seconds even when nothing changed: pass on only changes.
     string? sentMusic;
+    // The mixer is read each second and rarely changes: pass on only changes.
+    string? sentAudio;
 
     public async Task RunAsync(IPAddress? address)
     {
@@ -53,6 +55,7 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
         services.Telemetry.Updated += OnTelemetry;
         services.Media.Updated += OnMedia;
         services.YouTubeMusic.Changed += OnMusic;
+        services.Audio.Updated += OnAudio;
         try
         {
             await SendAsync(AgentServer.DeckMessage(services.Decks.Current));
@@ -67,6 +70,7 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
         }
         finally
         {
+            services.Audio.Updated -= OnAudio;
             services.YouTubeMusic.Changed -= OnMusic;
             services.Media.Updated -= OnMedia;
             services.Telemetry.Updated -= OnTelemetry;
@@ -112,6 +116,15 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
         }
     }
 
+    void OnAudio(AudioState audio)
+    {
+        var json = AgentServer.AudioMessage(audio);
+        if (Interlocked.Exchange(ref sentAudio, json) != json)
+        {
+            _ = SendQuietlyAsync(json);
+        }
+    }
+
     async Task SendTelemetryAsync(string json)
     {
         try
@@ -141,7 +154,7 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
         try
         {
             return await AgentServer.HandleAsync(message, services.Decks, services.Images, services.Run,
-                services.Music);
+                services.Music, services.SetAudio);
         }
         catch (Exception e)
         {

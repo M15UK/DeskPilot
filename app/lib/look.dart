@@ -190,6 +190,8 @@ IconData _autoIcon(ButtonAction action) => switch (action) {
   MusicAction() => Icons.music_note_rounded,
   ClockAction() => Icons.schedule_rounded,
   TyresAction() => Icons.tire_repair_rounded,
+  MixerAction() => Icons.tune_rounded,
+  OutputsAction() => Icons.speaker_rounded,
   PhotosAction() => Icons.photo_library_rounded,
   OpenAction(:final target) when target.contains('://') =>
     Icons.language_rounded,
@@ -211,6 +213,8 @@ Color _autoColor(ButtonAction action) => switch (action) {
   MusicAction() => deckColors['pink']!,
   ClockAction() => deckColors['blue']!,
   TyresAction() => deckColors['amber']!,
+  MixerAction() => deckColors['green']!,
+  OutputsAction() => deckColors['teal']!,
   PhotosAction() => deckColors['purple']!,
   OpenAction() => deckColors['purple']!,
   StatAction(:final stat) => statColor(stat),

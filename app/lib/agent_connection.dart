@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:deskpilot/audio.dart';
 import 'package:deskpilot/deck.dart';
 import 'package:deskpilot/music_library.dart';
 import 'package:deskpilot/now_playing.dart';
@@ -147,6 +148,9 @@ class AgentConnection {
   /// Seeks, shuffles, repeats or plays a song or playlist on the PC.
   void music(MusicCommand command) => _send({...command, 'type': 'music'});
 
+  /// Changes an app's volume or mute, or the output, on the PC.
+  void audio(AudioCommand command) => _send({...command, 'type': 'audio'});
+
   /// Keeps a picture on the PC under its [pictureId].
   void saveImage(String id, Uint8List bytes) =>
       _send({'type': 'saveImage', 'id': id, 'data': base64Encode(bytes)});
@@ -162,9 +166,10 @@ class AgentConnection {
   Future<void> close() => _socket.close();
 }
 
-/// The PC version this app needs: 6 keeps places and sizes in eighths of a
-/// cell (AgentServer.ProtocolVersion on the PC).
-const neededPcVersion = 6;
+/// The PC version this app needs (AgentServer.ProtocolVersion on the PC): 6
+/// keeps places and sizes in eighths of a cell, 8 keeps the volume mixer and
+/// sound output tiles in the deck.
+const neededPcVersion = 8;
 
 /// Something the PC sent after signing in.
 sealed class AgentEvent {
@@ -201,6 +206,13 @@ final class MediaChanged extends AgentEvent {
 }
 
 /// YouTube Music's queue and playlists, or null when it isn't open on the PC.
+/// The PC's volume mixer and outputs.
+final class AudioChanged extends AgentEvent {
+  const AudioChanged(this.audio);
+
+  final AudioState? audio;
+}
+
 final class MusicChanged extends AgentEvent {
   const MusicChanged(this.library);
 
@@ -247,6 +259,9 @@ AgentEvent readEvent(String message) {
         (json as Map<String, Object?>)['media'],
         DateTime.now(),
       ),
+    ),
+    {'type': 'audio'} => AudioChanged(
+      AudioState.fromJson((json as Map<String, Object?>)['audio']),
     ),
     {'type': 'music'} => MusicChanged(
       MusicLibrary.fromJson((json as Map<String, Object?>)['music']),
