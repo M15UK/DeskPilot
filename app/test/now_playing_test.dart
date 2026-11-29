@@ -17,6 +17,7 @@ NowPlaying song({
   bool canSeek = false,
   bool canShuffle = false,
   String? repeat,
+  String? coverUrl,
 }) => NowPlaying.fromJson({
   'title': 'Neon Highway',
   'artist': 'The Midnight Drive',
@@ -29,6 +30,7 @@ NowPlaying song({
   'canSeek': canSeek,
   'canShuffle': canShuffle,
   'repeat': ?repeat,
+  'coverUrl': ?coverUrl,
 }, _at)!;
 
 const _library = MusicLibrary(
@@ -87,6 +89,49 @@ void main() {
       song(coverId: 'c2', cover: null).withCoverFrom(song()).cover,
       isNull,
     );
+  });
+
+  test('a sharp cover from YouTube is kept, only over https', () {
+    const sharp = 'https://lh3.googleusercontent.com/abc=w1200-h1200';
+
+    expect(song(coverUrl: sharp).coverUrl, sharp);
+    expect(
+      song(coverUrl: sharp, cover: null).withCoverFrom(song()).coverUrl,
+      sharp,
+    );
+    expect(song(coverUrl: 'http://example.com/a.jpg').coverUrl, isNull);
+    expect(song().coverUrl, isNull);
+  });
+
+  testWidgets('the music card shows the small cover while the sharp one '
+      'loads, or when it cannot', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 600,
+            height: 200,
+            child: NowPlayingCard(
+              media: song(coverUrl: 'https://example.invalid/cover.jpg'),
+              onKey: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    final smallCover = find.byWidgetPredicate(
+      (widget) => widget is Image && widget.image is MemoryImage,
+    );
+
+    await tester.pump();
+    expect(smallCover, findsOneWidget);
+
+    // Tests can't reach the internet, like a device without it.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 1)),
+    );
+    await tester.pump();
+    expect(smallCover, findsOneWidget);
   });
 
   test('a playing song moves on between messages, a paused one does not', () {

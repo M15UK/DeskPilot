@@ -6,7 +6,8 @@ namespace DeskPilot.Agent;
 /// The song the PC is playing, for the phone's music card. Times are in seconds and are null when the app doesn't
 /// say how long the song is. <see cref="Cover"/> is the album art as base64 (JPEG or PNG, as the app gave it), and
 /// <see cref="CoverId"/> changes whenever the picture does, so the phone only gets each picture once.
-/// <see cref="CanShuffle"/> and <see cref="Repeat"/> come from YouTube Music through the DeskPilot extension.
+/// <see cref="CanShuffle"/>, <see cref="Repeat"/> and <see cref="CoverUrl"/>, a sharper cover than Windows has, come
+/// from YouTube Music through the DeskPilot extension.
 /// </summary>
 public sealed record NowPlaying(
     string Title,
@@ -19,7 +20,8 @@ public sealed record NowPlaying(
     string? Cover,
     bool CanSeek = false,
     bool CanShuffle = false,
-    string? Repeat = null)
+    string? Repeat = null,
+    string? CoverUrl = null)
 {
     /// <summary>Album art bigger than this is left out rather than slowing the phone's connection.</summary>
     public const int MaxCoverBytes = 512 * 1024;
@@ -48,7 +50,7 @@ public sealed record NowPlaying(
     /// </summary>
     public NowPlaying With(YouTubeMusicState? music) =>
         music is not null && SameSong(music.Title, Title)
-            ? this with { CanSeek = true, CanShuffle = true, Repeat = music.Repeat }
+            ? this with { CanSeek = true, CanShuffle = true, Repeat = music.Repeat, CoverUrl = music.Cover }
             : this;
 
     /// <summary>

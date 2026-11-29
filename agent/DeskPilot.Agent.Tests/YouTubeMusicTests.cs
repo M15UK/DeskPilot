@@ -78,6 +78,25 @@ public class YouTubeMusicTests
     public void RefusesUnknownOrBrokenMusicButtons(string json) => Assert.Null(Command(json));
 
     [Fact]
+    public void GivesTheSharpCoverWithTheSongItBelongsTo()
+    {
+        const string cover = "https://lh3.googleusercontent.com/abc=w1200-h1200-l90-rj";
+        var music = State($$"""{"title":"Hypnotize","cover":"{{cover}}"}""");
+
+        Assert.Equal(cover, music.Cover);
+        Assert.Equal(cover, Song.With(music).CoverUrl);
+        Assert.Null(Song.With(music with { Title = "In Da Club" }).CoverUrl);
+        Assert.Contains($"\"coverUrl\":\"{cover}\"", AgentServer.MediaMessage(Song.With(music), withCover: false));
+    }
+
+    [Theory]
+    [InlineData("""{"title":"x","cover":"http://example.com/a.jpg"}""")]
+    [InlineData("""{"title":"x","cover":"javascript:alert(1)"}""")]
+    [InlineData("""{"title":"x","cover":42}""")]
+    [InlineData("""{"title":"x"}""")]
+    public void LeavesOutCoversThatArentSafeHttps(string json) => Assert.Null(State(json).Cover);
+
+    [Fact]
     public void AddsShuffleRepeatAndSeekOnlyWhenTheExtensionSeesTheSameSong()
     {
         var music = State("""{"title":"hypnotize","repeat":"all"}""");

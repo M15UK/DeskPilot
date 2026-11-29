@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DeskPilot for YouTube Music",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Lets the DeskPilot app on your phone or tablet show your YouTube Music queue and playlists, and shuffle, repeat and seek.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAweFhPlMf/mIvjaxfnrDwM1qzT8g4CUM7uKM5fKdFkpEFJBZTgScDzQFPMQllapWnWAAf3RR5OMR0C76elarJwkscDbKa0a7OYj0coRrab0fNN6azgiUgTnxhCNSawKDFPdU2kbGk8nykIcKM03/1dwP8+Ei7+QSFPxs67HNwkf70qGTsXCy9b8locaXQkCekipPHzCmxusY54XdOerdNC1X141ukTEjsMvFbvVRSFg9SQj76ETPhVbhoTLN8u0HvqE3IDaxJt3czomrcGdltnXxvFYHAeHsNCeJ7BgDZhlo5ONj0nx057E37TWczoW3ZWEzgvaz5+ekIeduCl+GedQIDAQAB",
   "icons": {

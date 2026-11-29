@@ -15,6 +15,16 @@
   const picture = thumbnails => (thumbnails ?? []).find(thumbnail => thumbnail.url?.startsWith('https://'))?.url ?? null;
   const queueItems = () => [...document.querySelectorAll('ytmusic-player-queue-item')];
 
+  // The song's biggest cover. Windows only gets a small copy from the browser, which looks blurry on a big music
+  // tile. YouTube's picture addresses carry their size, so this asks for a sharp one.
+  const side = sizes => Math.max(0, ...(sizes ?? '').split(/\s+/).map(size => parseInt(size, 10) || 0));
+  function cover() {
+    const biggest = [...(navigator.mediaSession?.metadata?.artwork ?? [])]
+      .filter(art => art.src?.startsWith('https://'))
+      .sort((a, b) => side(b.sizes) - side(a.sizes))[0]?.src;
+    return biggest?.replace(/=w\d+-h\d+/, '=w1200-h1200') ?? null;
+  }
+
   function queue() {
     return queueItems()
       .filter(item => item.data?.videoId)
@@ -68,6 +78,7 @@
       title: navigator.mediaSession?.metadata?.title?.trim() || bar?.querySelector('.title')?.textContent?.trim() || '',
       playing: video ? !video.paused : false,
       repeat: repeatModes[bar?.getAttribute('repeat-mode')] ?? 'off',
+      cover: cover(),
       queue: queue(),
       playlists,
     };

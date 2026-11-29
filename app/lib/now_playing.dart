@@ -8,8 +8,8 @@ import 'package:flutter/material.dart';
 
 /// The song the PC is playing. Times are in seconds. [cover] is the album
 /// art; the PC sends each picture once, and later messages only carry its
-/// [coverId] (see [withCoverFrom]). [canShuffle] and [repeat] are only there
-/// for YouTube Music with the DeskPilot extension.
+/// [coverId] (see [withCoverFrom]). [canShuffle], [repeat] and [coverUrl]
+/// are only there for YouTube Music with the DeskPilot extension.
 class NowPlaying {
   const NowPlaying({
     required this.title,
@@ -24,6 +24,7 @@ class NowPlaying {
     this.canSeek = false,
     this.canShuffle = false,
     this.repeat,
+    this.coverUrl,
   });
 
   final String title;
@@ -42,6 +43,10 @@ class NowPlaying {
 
   /// off, all or one; null when the app can't repeat from here.
   final String? repeat;
+
+  /// A sharper cover than [cover], loaded from YouTube. Windows only gets a
+  /// small copy of it from the browser.
+  final String? coverUrl;
 
   /// Reads the PC's `media` message. Null when nothing is playing.
   static NowPlaying? fromJson(Object? json, DateTime receivedAt) {
@@ -73,6 +78,10 @@ class NowPlaying {
           final String mode when repeatModes.contains(mode) => mode,
           _ => null,
         },
+        coverUrl: switch (map['coverUrl']) {
+          final String url when url.startsWith('https://') => url,
+          _ => null,
+        },
       );
     }
     return null;
@@ -99,6 +108,7 @@ class NowPlaying {
           canSeek: canSeek,
           canShuffle: canShuffle,
           repeat: repeat,
+          coverUrl: coverUrl,
         );
 
   /// Where the song is at [now]: it moves on while playing, up to its end.
@@ -196,16 +206,30 @@ class NowPlayingCard extends StatelessWidget {
   }
 }
 
-Widget _cover(NowPlaying media) => switch (media.cover) {
-  final Uint8List cover => Image.memory(
-    cover,
+Widget _cover(NowPlaying media) {
+  final small = switch (media.cover) {
+    final Uint8List cover => Image.memory(
+      cover,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      semanticLabel: 'Album cover',
+      errorBuilder: (_, _, _) => const _NoCover(),
+    ),
+    null => const _NoCover(),
+  };
+  final url = media.coverUrl;
+  if (url == null) return small;
+  // The sharp cover from YouTube, with the PC's small one until it loads, or
+  // when this device can't reach YouTube.
+  return Image.network(
+    url,
     fit: BoxFit.cover,
     gaplessPlayback: true,
     semanticLabel: 'Album cover',
-    errorBuilder: (_, _, _) => const _NoCover(),
-  ),
-  null => const _NoCover(),
-};
+    frameBuilder: (_, child, frame, _) => frame == null ? small : child,
+    errorBuilder: (_, _, _) => small,
+  );
+}
 
 /// A small tile: the cover fills it, with the title and play button on a
 /// dark strip.

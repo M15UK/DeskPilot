@@ -17,7 +17,8 @@ public sealed record YouTubeMusicState(
     bool Playing,
     string Repeat,
     IReadOnlyList<QueuedSong> Queue,
-    IReadOnlyList<Playlist> Playlists)
+    IReadOnlyList<Playlist> Playlists,
+    string? Cover = null)
 {
     public const int MaxItems = 100;
     const int MaxText = 200;
@@ -33,7 +34,8 @@ public sealed record YouTubeMusicState(
             : null),
         Items(json, "playlists", item => Id(item) is { } id && Text(item, "title") is { Length: > 0 } title
             ? new Playlist(id, title, Art(item))
-            : null));
+            : null),
+        Art(json, "cover"));
 
     /// <summary>A text field, trimmed and cut to <paramref name="max"/> characters, or null when it isn't text.</summary>
     internal static string? Text(JsonElement json, string name, int max = MaxText)
@@ -58,8 +60,8 @@ public sealed record YouTubeMusicState(
             : [];
 
     // The phone loads these pictures straight from YouTube, so only whole https addresses get through.
-    static string? Art(JsonElement item) =>
-        Text(item, "art", MaxArt + 1) is { Length: <= MaxArt } art
+    static string? Art(JsonElement item, string name = "art") =>
+        Text(item, name, MaxArt + 1) is { Length: <= MaxArt } art
             && Uri.TryCreate(art, UriKind.Absolute, out var address) && address.Scheme == Uri.UriSchemeHttps
             ? art
             : null;
