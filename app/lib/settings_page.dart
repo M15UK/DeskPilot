@@ -1,6 +1,7 @@
 import 'package:deskpilot/look.dart';
 import 'package:deskpilot/plugins.dart';
 import 'package:deskpilot/settings.dart';
+import 'package:deskpilot/updates.dart';
 import 'package:flutter/material.dart';
 
 /// This phone's settings: the paired PC, the look, the screen, feedback on
@@ -239,6 +240,8 @@ class _SettingsPageState extends State<SettingsPage> {
             'settings.',
             style: TextStyle(color: look.muted, fontSize: 12),
           ),
+          _Section('Updates'),
+          const UpdatesTile(),
           const SizedBox(height: 24),
           Text(
             'These settings are for this tablet only. Your buttons and pages '

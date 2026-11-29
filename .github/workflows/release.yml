@@ -67,7 +67,9 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           version="${GITHUB_REF_NAME#v}"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            flutter build apk --release --build-name "$version" --build-number "$GITHUB_RUN_NUMBER"
+            # The version also lets the app find newer releases and update itself.
+            flutter build apk --release --build-name "$version" --build-number "$GITHUB_RUN_NUMBER" \
+              --dart-define=DESKPILOT_VERSION="$version"
           else
             flutter build apk --release
           fi

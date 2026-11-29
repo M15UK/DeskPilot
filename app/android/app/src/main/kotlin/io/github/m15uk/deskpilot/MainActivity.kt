@@ -9,6 +9,8 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Base64
 import android.view.WindowManager
+import androidx.core.content.FileProvider
+import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -33,6 +35,24 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         click = sounds.load(this, R.raw.click, 1)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        // Updates from GitHub: the folder to download into, then Android's own install screen for the file.
+        MethodChannel(messenger, "deskpilot/update").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "folder" -> result.success(File(cacheDir, "updates").apply { mkdirs() }.absolutePath)
+                "install" -> {
+                    val apk = File(call.arguments as String)
+                    val uri = FileProvider.getUriForFile(this, "$packageName.updates", apk)
+                    startActivity(
+                        Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(uri, "application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         usbPairing = pairingFrom(intent)
         usbChannel = MethodChannel(messenger, "deskpilot/usb").apply {

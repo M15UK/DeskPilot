@@ -93,6 +93,10 @@ A cable works without Wi-Fi.
 DeskPilot checks for a new version by itself. When one is out, an **Update** button shows in its window:
 click it and DeskPilot downloads the update, checks it, installs it and starts again.
 
+The tablet app updates the same way. Open **Settings** and look under **Updates**. When a new version
+is out, tap **Update**, then **Install** on the screen Android shows. The first time, Android asks you
+to allow updates from DeskPilot.
+
 ### Make the deck yours
 
 Tap the pencil at the top. Then:
@@ -183,7 +187,7 @@ If a tile stays empty, the DeskPilot window says why. Two checks help:
 Until a tool is ready, its tile shows a dash and the DeskPilot window says what is missing.
 
 To run the tests, use `dotnet test agent/DeskPilot.slnx` (226 tests) and `flutter test` in the app
-folder (122 tests).
+folder (126 tests).
 
 ## Limits
 
