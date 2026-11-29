@@ -150,7 +150,7 @@ class _DeckPageState extends State<DeckPage> {
       builder: (context) => AlertDialog(
         title: Text('Pair with ${qr.pc.name}?'),
         content: const Text(
-          'This tablet is plugged into that PC with a USB cable. DeskPilot '
+          'This device is plugged into that PC with a USB cable. DeskPilot '
           'connects to it over the cable.',
         ),
         actions: [
@@ -325,7 +325,7 @@ class _DeckPageState extends State<DeckPage> {
     try {
       await shareBackup(text, fileName);
     } on PlatformException {
-      _tell("Couldn't open sharing on this tablet.");
+      _tell("Couldn't open sharing on this device.");
     }
   }
 
@@ -336,7 +336,7 @@ class _DeckPageState extends State<DeckPage> {
     try {
       text = await pickBackup();
     } on PlatformException {
-      _tell("Couldn't open your files on this tablet.");
+      _tell("Couldn't open your files on this device.");
       return;
     }
     final agent = _agent;
@@ -560,8 +560,8 @@ class _DeckPageState extends State<DeckPage> {
       ),
       const SizedBox(height: 8),
       const Text(
-        'On your PC, open DeskPilot by the clock and click Pair a phone, then '
-        'scan its QR code here. Or plug this tablet into the PC with a USB '
+        'On your PC, open DeskPilot by the clock and click Show pairing QR '
+        'code, then scan it here. Or plug this device into the PC with a USB '
         'cable, with USB debugging on.',
         textAlign: TextAlign.center,
       ),

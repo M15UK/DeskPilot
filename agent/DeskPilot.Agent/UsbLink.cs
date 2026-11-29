@@ -57,7 +57,7 @@ public sealed partial class UsbLink(string toolsFolder, int port, Func<string> p
         {
             if (state == "unauthorized" && asked.Add(serial))
             {
-                say("USB: a tablet is plugged in. On it, tap Allow to trust this PC for USB debugging.");
+                say("USB: a device is plugged in. On it, tap Allow to trust this PC for USB debugging.");
             }
             else if (state == "device" && !linked.Contains(serial)
                 && Run(adb, "-s", serial, "reverse", $"tcp:{port}", $"tcp:{port}") is not null)
@@ -68,8 +68,8 @@ public sealed partial class UsbLink(string toolsFolder, int port, Func<string> p
                 var opened = Run(adb, "-s", serial, "shell", "am", "start", "-n", AppActivity, "--es", PairExtra,
                     Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(pairing())));
                 say(opened is not null && !opened.Contains("Error", StringComparison.Ordinal)
-                    ? $"USB: linked the tablet {serial} and opened DeskPilot on it."
-                    : $"USB: linked the tablet {serial}. Install the DeskPilot app on it to connect over the cable.");
+                    ? $"USB: linked the device {serial} and opened DeskPilot on it."
+                    : $"USB: linked the device {serial}. Install the DeskPilot app on it to connect over the cable.");
             }
         }
     }
@@ -103,7 +103,7 @@ public sealed partial class UsbLink(string toolsFolder, int port, Func<string> p
                 Directory.Delete(unpacked, recursive: true);
             }
             ZipFile.ExtractToDirectory(zip, toolsFolder);
-            say("USB: Google's USB tools are ready. Turn on USB debugging on the tablet and plug it in.");
+            say("USB: Google's USB tools are ready. Turn on USB debugging on the device and plug it in.");
             return null;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException

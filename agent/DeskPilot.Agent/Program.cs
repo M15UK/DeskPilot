@@ -105,23 +105,24 @@ _ = Task.Run(async () =>
     }
 });
 
-Console.WriteLine($"DeskPilot is running on {Environment.MachineName}. Paired phones: {security.Phones.Count}.");
+Console.WriteLine($"DeskPilot is running on {Environment.MachineName}. Paired devices: {security.Phones.Count}.");
 #if WINDOWS
 if (inTray)
 {
     TrayApp.Run(new TrayActions(NewPairingQr, ForgetPhones, CheckFps, LinkDiscord, Status,
         () => usb.Adb is not null, () => usb.DownloadToolsAsync(http), () => updater.Available,
         () => updater.Available is { } update ? updater.InstallAsync(update) : Task.FromResult<string?>(null),
-        () => updater.CheckAsync(app.Lifetime.ApplicationStopping), () => settings, ChangeSettings), log,
+        () => updater.CheckAsync(app.Lifetime.ApplicationStopping), () => settings, ChangeSettings,
+        () => youTubeMusic.Linked), log,
         minimized: args.Contains("--minimized"));
     await app.StopAsync();
     return;
 }
 #endif
-Console.WriteLine("Press Enter to pair a phone. Type forget and press Enter to unpair every phone. Press Ctrl+C to stop.");
+Console.WriteLine("Press Enter to pair a device. Type forget and press Enter to unpair every device. Press Ctrl+C to stop.");
 Console.WriteLine("Type fps and press Enter, then switch to your game, to see what FPS measures.");
 Console.WriteLine("Type discord and press Enter to link Discord for the mute and deafen buttons.");
-Console.WriteLine("Type usb and press Enter to get Google's USB tools, for a tablet on a cable.");
+Console.WriteLine("Type usb and press Enter to get Google's USB tools, for a device on a USB cable.");
 if (security.Phones.Count == 0)
 {
     ShowPairingQr();
@@ -147,7 +148,7 @@ void ReadCommands()
             else if (line.Trim().Equals("usb", StringComparison.OrdinalIgnoreCase))
             {
                 Console.WriteLine(usb.Adb is not null
-                    ? "USB is ready. Turn on USB debugging on the tablet and plug it in."
+                    ? "USB is ready. Turn on USB debugging on the device and plug it in."
                     : usb.DownloadToolsAsync(http).GetAwaiter().GetResult() ?? "");
             }
             else if (line.Trim().Equals("forget", StringComparison.OrdinalIgnoreCase))
@@ -205,7 +206,7 @@ TrayStatus Status()
 {
     var discordNow = discord.State;
     return new(security.Phones.Count,
-        usb.Adb is null ? ("Not set up", false) : usb.LinkedTablets > 0 ? ("Tablet linked", true) : ("Ready", true),
+        usb.Adb is null ? ("Not set up", false) : usb.LinkedTablets > 0 ? ("Device linked", true) : ("Ready", true),
         hardwareMonitor.CpuTemp() is { } celsius ? ($"{celsius:0} °C", true) : ("Not reading, see Activity", false),
         discordNow.Status switch
         {
@@ -227,7 +228,7 @@ void ForgetPhones()
 {
     // shortcut: a phone that is connected right now stays connected until it reconnects.
     security.Phones.ForgetAll();
-    Console.WriteLine("Every phone is unpaired. Pair one again to use it.");
+    Console.WriteLine("Every device is unpaired. Pair one again to use it.");
 }
 
 string? LinkDiscord(string? id, string? secret)

@@ -124,7 +124,7 @@ public static class AgentServer
         }
         return new(false, [Error(type == "pair"
             ? "This QR code is used up or too old. Press Enter on the PC for a new one."
-            : "This phone is not paired with this PC. Pair it again.")]);
+            : "This device isn't paired with this PC. Pair it again.")]);
     }
 
     /// <summary>Runs one message from a signed in phone and returns the reply, or null when there is none.</summary>

@@ -83,10 +83,11 @@ The app remembers your PC and connects by itself the next time you open it.
 A cable works without Wi-Fi.
 
 1. In DeskPilot on the PC, click **Set up USB**. It downloads Android's USB tool from Google, once.
-2. On the tablet, open **Settings**, then **About tablet**, then **Software information**, and tap
-   **Build number** seven times. Then in **Developer options**, turn on **USB debugging**.
-3. Plug the tablet into the PC and tap **Allow** when it asks. The app connects over the cable by
-   itself from then on.
+2. On your phone or tablet, open **Settings**, then **About phone** (or **About tablet**), then
+   **Software information**, and tap **Build number** seven times. Then in **Developer options**, turn
+   on **USB debugging**.
+3. Plug it into the PC and tap **Allow** when it asks. The app connects over the cable by itself from
+   then on.
 
 ### Updates
 
@@ -97,7 +98,7 @@ In **Settings** in the window you choose how: update by itself, checking every 6
 once a day; tell me and I click **Update** (the default); or off, so it only checks when you click
 **Check now**. Windows asks you to allow each update.
 
-The tablet app updates the same way. Open **Settings** and look under **Updates**. When a new version
+The phone and tablet app updates the same way. Open **Settings** and look under **Updates**. When a new version
 is out, tap **Update**, then **Install** on the screen Android shows. The first time, Android asks you
 to allow updates from DeskPilot.
 
@@ -129,13 +130,20 @@ buttons.
 
 ### YouTube Music: queue, playlists, shuffle and repeat
 
-The music card can move the song with any player: drag its progress bar. For YouTube Music in Brave or
-Chrome, the DeskPilot extension adds shuffle, repeat, the song queue and your playlists. Tap the list
-button on the music card, then tap a song or a playlist to play it.
+The music card can move the song with any player: drag its progress bar. For YouTube Music in Brave,
+Chrome or Edge, the DeskPilot extension adds shuffle, repeat, the song queue and your playlists. Tap the
+list button on the music card, then tap a song or a playlist to play it.
 
-1. Open `brave://extensions` in Brave (or `chrome://extensions` in Chrome) and turn on **Developer mode**.
-2. Click **Load unpacked** and pick the `extension` folder inside your DeskPilot folder.
-3. Open or reload <https://music.youtube.com> and play something.
+The PC app installs the extension's folder. To add it to your browser, click **Music extension** in the
+DeskPilot window on your PC:
+
+1. Click your browser. It opens the extensions page and copies the extension's folder.
+2. Turn on **Developer mode**.
+3. Click **Load unpacked**, press Ctrl+V, then click **Select Folder**.
+4. Open <https://music.youtube.com> and play something. The Music extension window says when it works.
+
+Using DeskPilot.exe without the installer? Download `DeskPilot-extension.zip` from the release, unzip it
+and pick that folder in step 3.
 
 The extension only talks to DeskPilot on the same PC. Your playlists show when you're signed in to
 YouTube Music in that browser.
@@ -148,7 +156,7 @@ only lets an app control your voice when it's your own app, so link it once:
 1. Open <https://discord.com/developers/applications>, click **New Application** and name it DeskPilot.
 2. On its **OAuth2** page, add `http://127.0.0.1` under **Redirects** and save. Copy the **Client ID**, then
    click **Reset Secret** and copy the **Client Secret**.
-3. In the DeskPilot window on your PC, type `discord` and press Enter, then paste the two. The secret stays
+3. In the DeskPilot window on your PC, click **Link Discord**, then paste the two. The secret stays
    hidden and is saved where only your Windows user can read it.
 4. Discord asks if DeskPilot may control your voice. Click **Authorize**.
 

@@ -170,7 +170,7 @@ class _SettingsPageState extends State<SettingsPage> {
             subtitle: widget.canVibrate
                 ? 'A small buzz each time you press a button. Some tablets, '
                       'like the Galaxy Tab S6, have no motor and stay still.'
-                : "This tablet has no vibration motor, so it can't buzz.",
+                : "This device has no vibration motor, so it can't buzz.",
             value: s.haptics,
             onChanged: (on) => _change(s.copyWith(haptics: on)),
           ),
@@ -244,7 +244,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const UpdatesTile(),
           const SizedBox(height: 24),
           Text(
-            'These settings are for this tablet only. Your buttons and pages '
+            'These settings are for this device only. Your buttons and pages '
             'are kept on the PC.',
             style: TextStyle(color: look.muted, fontSize: 12),
           ),

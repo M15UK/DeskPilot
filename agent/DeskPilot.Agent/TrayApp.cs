@@ -24,7 +24,8 @@ public sealed record TrayActions(
     Func<Task<string?>> InstallUpdate,
     Func<Task<Update?>> CheckForUpdate,
     Func<PcSettings> Settings,
-    Action<PcSettings> ChangeSettings);
+    Action<PcSettings> ChangeSettings,
+    Func<bool> MusicExtensionLinked);
 
 /// <summary>
 /// DeskPilot on Windows: an icon by the clock, and a dark window like the phone app's, with pairing, the status of
@@ -57,9 +58,10 @@ sealed class TrayWindow : Form
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string UsbSteps =
-        "On the tablet: Settings, About tablet, Software information, tap Build number 7 times. Then in Settings, "
+        "On the device: Settings, About phone (or About tablet), Software information, tap Build number 7 times. "
+        + "Then in Settings, "
         + "Developer options, turn on USB debugging. Plug it into this PC and tap Allow when it asks. DeskPilot "
-        + "opens on the tablet and connects over the cable.";
+        + "opens on the device and connects over the cable.";
 
     readonly TrayActions actions;
     readonly LogLines log;
@@ -72,9 +74,9 @@ sealed class TrayWindow : Form
         BackColor = Color.White,
         Visible = false,
     };
-    readonly Label qrNote = Words("Click the button, then scan the QR code with the DeskPilot app. Or plug a tablet "
-        + "into this PC with a USB cable.", 10, Theme.Muted);
-    readonly StatusCard phones = new("Phones");
+    readonly Label qrNote = Words("Click the button, then scan the QR code with the DeskPilot app on your phone or "
+        + "tablet. Or plug it into this PC with a USB cable.", 10, Theme.Muted);
+    readonly StatusCard phones = new("Devices");
     readonly StatusCard usb = new("USB");
     readonly StatusCard cpu = new("CPU temperature");
     readonly StatusCard discord = new("Discord");
@@ -144,7 +146,7 @@ sealed class TrayWindow : Form
         var menu = new ContextMenuStrip();
         menu.Opening += (_, _) => startup.Checked = StartsWithWindows();
         menu.Items.Add("Open DeskPilot", null, (_, _) => ShowWindow());
-        menu.Items.Add("Pair a phone", null, (_, _) => Pair());
+        menu.Items.Add("Pair a device", null, (_, _) => Pair());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(startup);
         menu.Items.Add(new ToolStripSeparator());
@@ -249,7 +251,7 @@ sealed class TrayWindow : Form
             Margin = this.Pad(0, 0, 0, 16),
         };
         card.Padding = card.Pad(20);
-        var heading = Words("Pair a phone or tablet", 13, Theme.Text, FontStyle.Bold);
+        var heading = Words("Pair a device", 13, Theme.Text, FontStyle.Bold);
         heading.Margin = this.Pad(0, 0, 0, 6);
         var pair = new PillButton("Show pairing QR code", primary: true) { Margin = this.Pad(0, 14, 0, 0) };
         pair.Click += (_, _) => Pair();
@@ -278,9 +280,15 @@ sealed class TrayWindow : Form
         var usbButton = new PillButton("Set up USB");
         usbButton.Click += (_, _) => SetUpUsb();
         fpsButton.Click += (_, _) => CheckFps();
+        var musicButton = new PillButton("Music extension");
+        musicButton.Click += (_, _) =>
+        {
+            using var dialog = new MusicExtensionDialog(actions.MusicExtensionLinked);
+            dialog.ShowDialog(this);
+        };
         var settingsButton = new PillButton("Settings");
         settingsButton.Click += (_, _) => OpenSettings();
-        var forget = new PillButton("Forget phones", textColour: Theme.Red);
+        var forget = new PillButton("Forget devices", textColour: Theme.Red);
         forget.Click += (_, _) => Forget();
         var tools = new FlowLayoutPanel
         {
@@ -289,7 +297,7 @@ sealed class TrayWindow : Form
             Margin = this.Pad(0, 0, 0, 6),
             BackColor = Color.Transparent,
         };
-        tools.Controls.AddRange([discordButton, usbButton, fpsButton, settingsButton, forget]);
+        tools.Controls.AddRange([discordButton, musicButton, usbButton, fpsButton, settingsButton, forget]);
         return tools;
     }
 
@@ -438,8 +446,8 @@ sealed class TrayWindow : Form
 
     void Forget()
     {
-        if (MessageBox.Show(this, "Unpair every phone and tablet? Each one has to pair again after this.",
-            "Forget phones", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+        if (MessageBox.Show(this, "Unpair every device? Each one has to pair again after this.",
+            "Forget devices", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
         {
             actions.ForgetPhones();
             RefreshStatus();

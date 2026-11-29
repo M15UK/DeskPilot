@@ -60,7 +60,9 @@ List<Plugin> builtInPlugins({bool canBeFolder = true}) => [
     color: deckColors['teal']!,
     about:
         'Play, pause, skip and volume, and a music player tile with the '
-        'cover. With YouTube Music it adds the queue and your playlists.',
+        'cover. With YouTube Music it adds the queue and your playlists: '
+        'on your PC, open DeskPilot and click Music extension to add it to '
+        'your browser.',
     actions: [
       for (final MapEntry(:key, :value) in mediaKeys.entries)
         _action(value, MediaAction(key)),

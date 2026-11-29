@@ -16,7 +16,10 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
-      - run: dotnet build agent/DeskPilot.Agent -c Release -o out
+      # The extension next to DeskPilot, where the installer puts it.
+      - run: |
+          dotnet build agent/DeskPilot.Agent -c Release -o out
+          Copy-Item extension out\extension -Recurse
       - name: Take pictures
         shell: powershell
         run: |
@@ -46,15 +49,9 @@ jobs:
             $button = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
             if ($button) { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
           }
-          function Shoot($scale) {
-            $app = Start-Process "$PWD\out\DeskPilot.Agent.exe" -PassThru
-            Start-Sleep 20
-            Picture "window-$scale"
-            Press "Show pairing QR code"
-            Start-Sleep 3
-            Picture "window-$scale-qr"
-            # Settings opens a dialog, which holds up whoever clicked it, so it's clicked from a background job.
-            Start-Job -ArgumentList "Settings" -ScriptBlock {
+          # A button that opens a dialog holds up whoever clicked it, so it's clicked from a background job.
+          function Open($name) {
+            Start-Job -ArgumentList $name -ScriptBlock {
               param($name)
               Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
               $condition = New-Object System.Windows.Automation.PropertyCondition(
@@ -64,7 +61,20 @@ jobs:
               $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
             } | Out-Null
             Start-Sleep 8
+          }
+          function Shoot($scale) {
+            $app = Start-Process "$PWD\out\DeskPilot.Agent.exe" -PassThru
+            Start-Sleep 20
+            Picture "window-$scale"
+            Press "Show pairing QR code"
+            Start-Sleep 3
+            Picture "window-$scale-qr"
+            Open "Settings"
             Picture "window-$scale-settings"
+            Open "Done"
+            Open "Music extension"
+            Picture "window-$scale-music"
+            Open "Done"
             Stop-Process -Id $app.Id -Force
             Get-Job | Remove-Job -Force
             Start-Sleep 3

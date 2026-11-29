@@ -70,7 +70,7 @@ public sealed class PairedPhones
         }
         catch (JsonException e)
         {
-            throw new InvalidDataException($"{file} is damaged. Delete it, then pair your phones again.", e);
+            throw new InvalidDataException($"{file} is damaged. Delete it, then pair your devices again.", e);
         }
     }
 

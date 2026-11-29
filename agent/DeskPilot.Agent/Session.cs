@@ -50,7 +50,7 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
             return;
         }
 
-        logger.LogInformation("Phone connected {Where}", AgentServer.Where(address));
+        logger.LogInformation("Device connected {Where}", AgentServer.Where(address));
         services.Decks.Changed += OnDeckChanged;
         services.Stats.Updated += OnStats;
         services.Telemetry.Updated += OnTelemetry;
@@ -80,7 +80,7 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
             services.Telemetry.Updated -= OnTelemetry;
             services.Stats.Updated -= OnStats;
             services.Decks.Changed -= OnDeckChanged;
-            logger.LogInformation("Phone disconnected");
+            logger.LogInformation("Device disconnected");
         }
     }
 
@@ -171,7 +171,7 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
         }
         catch (Exception e)
         {
-            logger.LogError(e, "A button from the phone failed");
+            logger.LogError(e, "A button from the device failed");
             return AgentServer.Error("That did not work on the PC. The DeskPilot window shows why.");
         }
     }

@@ -145,7 +145,7 @@ class _UpdatesTileState extends State<UpdatesTile> {
       if (!mounted) return;
       _show(
         busy: false,
-        note: "Couldn't reach GitHub. Check the tablet's internet.",
+        note: "Couldn't reach GitHub. Check this device's internet.",
       );
     }
   }

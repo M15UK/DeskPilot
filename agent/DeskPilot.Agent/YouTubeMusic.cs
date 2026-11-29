@@ -106,6 +106,9 @@ public sealed class YouTubeMusic
     /// <summary>The latest state, or null while YouTube Music isn't open with the extension.</summary>
     public YouTubeMusicState? State => state;
 
+    /// <summary>Whether the extension is connected: it is while a YouTube Music tab is open in a browser that has it.</summary>
+    public bool Linked => link is not null;
+
     public event Action<YouTubeMusicState?>? Changed;
 
     /// <summary>Web pages can't fake the Origin header, so this keeps out everything but the extension on this PC.</summary>

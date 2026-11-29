@@ -1,12 +1,73 @@
 #if WINDOWS
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace DeskPilot.Agent;
 
+/// <summary>A dialog in DeskPilot's dark look that sizes itself to its content.</summary>
+abstract class DarkDialog : Form
+{
+    protected DarkDialog(string title)
+    {
+        Text = title;
+        BackColor = Theme.Background;
+        ForeColor = Theme.Text;
+        Font = Theme.Font(10);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = MinimizeBox = false;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.CenterParent;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+    }
+
+    /// <summary>A column for the content. The space around it is its own: a window that fits itself ignores padding.</summary>
+    protected FlowLayoutPanel Content() => new()
+    {
+        AutoSize = true,
+        FlowDirection = FlowDirection.TopDown,
+        WrapContents = false,
+        Padding = this.Pad(24, 20, 24, 20),
+    };
+
+    protected Label Heading(string text, int top) => new()
+    {
+        Text = text,
+        AutoSize = true,
+        ForeColor = Theme.Accent,
+        Font = Theme.Font(8.5f, FontStyle.Bold),
+        Margin = this.Pad(0, top, 0, 8),
+    };
+
+    protected Label Note(string text, Color? colour = null) => new()
+    {
+        Text = text,
+        AutoSize = true,
+        MaximumSize = new Size(this.Px(460), 0),
+        ForeColor = colour ?? Theme.Muted,
+        Margin = this.Pad(0, 8, 0, 0),
+    };
+
+    protected PillButton DoneButton()
+    {
+        var done = new PillButton("Done", primary: true) { DialogResult = DialogResult.OK, Margin = this.Pad(0, 24, 0, 0) };
+        AcceptButton = done;
+        CancelButton = done;
+        return done;
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Theme.DarkTitleBar(this);
+    }
+}
+
 /// <summary>The PC app's settings: how DeskPilot updates itself, and whether it starts with Windows.</summary>
-sealed class SettingsDialog : Form
+sealed class SettingsDialog : DarkDialog
 {
     static readonly (UpdatePlan Plan, string Text)[] Plans =
     [
@@ -18,26 +79,9 @@ sealed class SettingsDialog : Form
     ];
 
     public SettingsDialog(TrayActions actions, Func<bool> startsWithWindows, Action<bool> setStartsWithWindows)
+        : base("Settings")
     {
-        Text = "Settings";
-        BackColor = Theme.Background;
-        ForeColor = Theme.Text;
-        Font = Theme.Font(10);
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = MinimizeBox = false;
-        ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-
-        // The space around the content is the layout's own: a window that sizes itself to fit ignores its padding.
-        var layout = new FlowLayoutPanel
-        {
-            AutoSize = true,
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
-            Padding = this.Pad(24, 20, 24, 20),
-        };
+        var layout = Content();
         layout.Controls.Add(Heading("UPDATES", top: 0));
         foreach (var (plan, text) in Plans)
         {
@@ -91,35 +135,137 @@ sealed class SettingsDialog : Form
         startup.CheckedChanged += (_, _) => setStartsWithWindows(startup.Checked);
         layout.Controls.Add(startup);
 
-        var done = new PillButton("Done", primary: true) { DialogResult = DialogResult.OK, Margin = this.Pad(0, 24, 0, 0) };
-        AcceptButton = done;
-        CancelButton = done;
-        layout.Controls.Add(done);
+        layout.Controls.Add(DoneButton());
+        Controls.Add(layout);
+    }
+}
+
+/// <summary>
+/// Walks you through adding the YouTube Music extension. Browsers only let you add an extension that isn't from their
+/// store by hand, so the buttons do the rest: open the browser's extensions page and copy the extension's folder.
+/// </summary>
+sealed class MusicExtensionDialog : DarkDialog
+{
+    const string Downloads = "https://github.com/M15UK/DeskPilot/releases/latest";
+
+    // The browsers it works in: the program Windows registers each under, and its extensions page.
+    static readonly (string Name, string Program, string Page)[] Browsers =
+    [
+        ("Brave", "brave.exe", "brave://extensions"),
+        ("Chrome", "chrome.exe", "chrome://extensions"),
+        ("Edge", "msedge.exe", "edge://extensions"),
+    ];
+
+    readonly System.Windows.Forms.Timer refresh = new() { Interval = 1000 };
+
+    public MusicExtensionDialog(Func<bool> linked) : base("Music extension")
+    {
+        // The installer puts the extension next to DeskPilot.exe.
+        var folder = Path.Combine(AppContext.BaseDirectory, "extension");
+        var layout = Content();
+        layout.Controls.Add(Heading("YOUTUBE MUSIC EXTENSION", top: 0));
+        layout.Controls.Add(Note("It adds shuffle, repeat, the song queue and your playlists to the music card on your "
+            + "device. Browsers only let you add it by hand, once:", Theme.Text));
+        layout.Controls.Add(Note(
+            "1. Click your browser below. It opens the extensions page and copies the extension's folder.\n"
+            + "2. Turn on Developer mode.\n"
+            + "3. Click Load unpacked, press Ctrl+V, then click Select Folder.\n"
+            + "4. Open music.youtube.com and play a song.", Theme.Text));
+
+        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = this.Pad(0, 16, 0, 0) };
+        if (Directory.Exists(folder))
+        {
+            foreach (var (name, program, page) in Browsers)
+            {
+                if (Installed(program) is not { } path)
+                {
+                    continue;
+                }
+                var open = new PillButton($"Open {name}", primary: buttons.Controls.Count == 0);
+                open.Click += (_, _) => Open(path, page, folder);
+                buttons.Controls.Add(open);
+            }
+            if (buttons.Controls.Count == 0)
+            {
+                layout.Controls.Add(Note("It works in Brave, Chrome and Edge. Install one of them first."));
+            }
+            var show = new PillButton("Show the folder");
+            show.Click += (_, _) => Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\""));
+            buttons.Controls.Add(show);
+            layout.Controls.Add(buttons);
+            layout.Controls.Add(Note($"The extension's folder: {folder}"));
+        }
+        else
+        {
+            // A copy of DeskPilot.exe on its own, without the installer.
+            layout.Controls.Add(Note("This copy of DeskPilot came without the extension. Download "
+                + "DeskPilot-extension.zip, unzip it, and pick that folder in step 3."));
+            var download = new PillButton("Open the downloads", primary: true);
+            download.Click += (_, _) => Start(new ProcessStartInfo(Downloads) { UseShellExecute = true });
+            buttons.Controls.Add(download);
+            layout.Controls.Add(buttons);
+        }
+
+        var status = Note("");
+        status.Margin = this.Pad(0, 16, 0, 0);
+        void ShowStatus() => (status.Text, status.ForeColor) = linked()
+            ? ("Working: the extension is connected to DeskPilot.", Theme.Green)
+            : ("Not connected right now. Once it's added, open music.youtube.com.", Theme.Muted);
+        ShowStatus();
+        refresh.Tick += (_, _) => ShowStatus();
+        refresh.Start();
+        layout.Controls.Add(status);
+        layout.Controls.Add(DoneButton());
         Controls.Add(layout);
     }
 
-    Label Heading(string text, int top) => new()
+    /// <summary>Where a browser is installed, from the path Windows registers for it.</summary>
+    static string? Installed(string program)
     {
-        Text = text,
-        AutoSize = true,
-        ForeColor = Theme.Accent,
-        Font = Theme.Font(8.5f, FontStyle.Bold),
-        Margin = this.Pad(0, top, 0, 8),
-    };
+        foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
+        {
+            using var key = root.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\App Paths\{program}");
+            if (key?.GetValue(null) is string path && File.Exists(path.Trim('"')))
+            {
+                return path.Trim('"');
+            }
+        }
+        return null;
+    }
 
-    Label Note(string text) => new()
+    void Open(string browser, string page, string folder)
     {
-        Text = text,
-        AutoSize = true,
-        MaximumSize = new Size(this.Px(440), 0),
-        ForeColor = Theme.Muted,
-        Margin = this.Pad(0, 8, 0, 0),
-    };
+        try
+        {
+            Clipboard.SetText(folder);
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            // Another program holds the clipboard; the folder is shown below to copy by hand.
+        }
+        Start(new ProcessStartInfo(browser, page));
+    }
 
-    protected override void OnHandleCreated(EventArgs e)
+    void Start(ProcessStartInfo start)
     {
-        base.OnHandleCreated(e);
-        Theme.DarkTitleBar(this);
+        try
+        {
+            Process.Start(start)?.Dispose();
+        }
+        catch (Win32Exception e)
+        {
+            MessageBox.Show(this, $"That didn't open: {e.Message}", "Music extension", MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            refresh.Dispose();
+        }
+        base.Dispose(disposing);
     }
 }
 

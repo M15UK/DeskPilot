@@ -192,7 +192,7 @@ public sealed class DiscordLink(
             await SendAsync("SUBSCRIBE", new { }, "VOICE_CHANNEL_SELECT");
             await RefreshVoiceAsync();
             await RefreshChannelAsync();
-            say("Discord is linked. The Discord buttons on your phone work now.");
+            say("Discord is linked. The Discord buttons on your device work now.");
             await reading;
         }
         catch (DiscordException e)

@@ -46,6 +46,6 @@ public sealed class UsbLinkTests : IDisposable
         Assert.Equal(["devices", "-s R52MA13TZSL reverse tcp:8740 tcp:8740", opens, "devices"], File.ReadAllLines(calls));
         Assert.Equal(2, said.Count);
         Assert.Contains(said, line => line.Contains("tap Allow"));
-        Assert.Contains(said, line => line.Contains("linked the tablet R52MA13TZSL and opened DeskPilot"));
+        Assert.Contains(said, line => line.Contains("linked the device R52MA13TZSL and opened DeskPilot"));
     }
 }
