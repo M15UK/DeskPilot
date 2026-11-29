@@ -47,9 +47,21 @@ public sealed record NowPlaying(
     /// Adds YouTube Music's shuffle, repeat and seek when the DeskPilot extension sees the same song as Windows.
     /// </summary>
     public NowPlaying With(YouTubeMusicState? music) =>
-        music is not null && Title.Length > 0 && string.Equals(music.Title, Title.Trim(), StringComparison.OrdinalIgnoreCase)
+        music is not null && SameSong(music.Title, Title)
             ? this with { CanSeek = true, CanShuffle = true, Repeat = music.Repeat }
             : this;
+
+    /// <summary>
+    /// YouTube Music names a song differently on its page and to Windows, "Song (feat. Guest)" against "Song", so
+    /// only letters and digits count, and one name may carry on past the other.
+    /// </summary>
+    static bool SameSong(string page, string windows)
+    {
+        var (a, b) = (Letters(page), Letters(windows));
+        return a.Length > 0 && b.Length > 0 && (a.StartsWith(b, StringComparison.Ordinal) || b.StartsWith(a, StringComparison.Ordinal));
+    }
+
+    static string Letters(string text) => string.Concat(text.Where(char.IsLetterOrDigit)).ToLowerInvariant();
 
     /// <summary>A short name from Windows' app id: "Spotify.exe" and "SpotifyAB.SpotifyMusic_x!Spotify" are "Spotify".</summary>
     public static string AppName(string appId)

@@ -88,6 +88,29 @@ public class YouTubeMusicTests
         Assert.Equal(NowPlaying.Nothing, NowPlaying.Nothing.With(music with { Title = "" }));
     }
 
+    [Theory]
+    [InlineData("Tryna F**k Me (feat. Post Malone)", "Tryna F**k Me")]
+    [InlineData("Changes", "Changes (feat. Talent)")]
+    [InlineData("kavkaz | Starly | 50cent | 2pac |", "kavkaz | Starly | 50cent | 2pac")]
+    [InlineData("السلام", "السلام")]
+    public void MatchesTheSongWhenYouTubeMusicAndWindowsNameItDifferently(string page, string windows)
+    {
+        var music = State($$"""{"title":{{JsonSerializer.Serialize(page)}}}""");
+
+        Assert.True((Song with { Title = windows }).With(music).CanShuffle);
+    }
+
+    [Theory]
+    [InlineData("In Da Club", "Hypnotize")]
+    [InlineData("", "Hypnotize")]
+    [InlineData("(feat. Snoop Dogg)", "The Next Episode")]
+    public void DoesNotMatchADifferentSong(string page, string windows)
+    {
+        var music = State($$"""{"title":{{JsonSerializer.Serialize(page)}}}""");
+
+        Assert.False((Song with { Title = windows }).With(music).CanShuffle);
+    }
+
     [Fact]
     public async Task SeekingAnotherAppsSongGoesThroughWindows()
     {
