@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:deskpilot/deck.dart';
+import 'package:deskpilot/music_library.dart';
 import 'package:deskpilot/now_playing.dart';
 import 'package:deskpilot/pairing.dart';
 
@@ -143,6 +144,9 @@ class AgentConnection {
   /// Presses a media key on the PC, for the music card's buttons.
   void mediaKey(String media) => _send({'type': 'mediaKey', 'media': media});
 
+  /// Seeks, shuffles, repeats or plays a song or playlist on the PC.
+  void music(MusicCommand command) => _send({...command, 'type': 'music'});
+
   /// Keeps a picture on the PC under its [pictureId].
   void saveImage(String id, Uint8List bytes) =>
       _send({'type': 'saveImage', 'id': id, 'data': base64Encode(bytes)});
@@ -196,6 +200,13 @@ final class MediaChanged extends AgentEvent {
   final NowPlaying? media;
 }
 
+/// YouTube Music's queue and playlists, or null when it isn't open on the PC.
+final class MusicChanged extends AgentEvent {
+  const MusicChanged(this.library);
+
+  final MusicLibrary? library;
+}
+
 /// A picture the phone asked for, or null bytes when the PC doesn't have it.
 final class PictureArrived extends AgentEvent {
   const PictureArrived(this.id, this.bytes);
@@ -236,6 +247,9 @@ AgentEvent readEvent(String message) {
         (json as Map<String, Object?>)['media'],
         DateTime.now(),
       ),
+    ),
+    {'type': 'music'} => MusicChanged(
+      MusicLibrary.fromJson((json as Map<String, Object?>)['music']),
     ),
     {'type': 'image', 'id': final String id} => PictureArrived(
       id,

@@ -20,6 +20,8 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
     // The music card changes rarely and its cover is big: send only changes, and each cover once.
     string? sentMedia;
     string? sentCoverId;
+    // The extension sends its state every 20 seconds even when nothing changed: pass on only changes.
+    string? sentMusic;
 
     public async Task RunAsync(IPAddress? address)
     {
@@ -50,9 +52,11 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
         services.Stats.Updated += OnStats;
         services.Telemetry.Updated += OnTelemetry;
         services.Media.Updated += OnMedia;
+        services.YouTubeMusic.Changed += OnMusic;
         try
         {
             await SendAsync(AgentServer.DeckMessage(services.Decks.Current));
+            OnMusic(services.YouTubeMusic.State);
             while (await ReceiveAsync(AgentServer.MaxMessageBytes, cancel) is { } message)
             {
                 if (await HandleSafelyAsync(message) is { } reply)
@@ -63,6 +67,7 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
         }
         finally
         {
+            services.YouTubeMusic.Changed -= OnMusic;
             services.Media.Updated -= OnMedia;
             services.Telemetry.Updated -= OnTelemetry;
             services.Stats.Updated -= OnStats;
@@ -98,6 +103,15 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
         _ = SendQuietlyAsync(newCover ? AgentServer.MediaMessage(media, withCover: true) : withoutCover);
     }
 
+    void OnMusic(YouTubeMusicState? music)
+    {
+        var json = AgentServer.MusicMessage(music);
+        if (Interlocked.Exchange(ref sentMusic, json) != json)
+        {
+            _ = SendQuietlyAsync(json);
+        }
+    }
+
     async Task SendTelemetryAsync(string json)
     {
         try
@@ -126,7 +140,8 @@ sealed class Session(WebSocket socket, AgentServices services, ILogger logger, C
     {
         try
         {
-            return await AgentServer.HandleAsync(message, services.Decks, services.Images, services.Run);
+            return await AgentServer.HandleAsync(message, services.Decks, services.Images, services.Run,
+                services.Music);
         }
         catch (Exception e)
         {

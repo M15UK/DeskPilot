@@ -31,7 +31,7 @@ The PC answers:
 | Message | When |
 | :-- | :-- |
 | `{"type":"paired","key":"..."}` | The code was right. The phone keeps this 256 bit key in its secure storage. The PC keeps only its SHA-256 hash. |
-| `{"type":"hello","name":"GAMING-PC","version":6}` | The phone is signed in. The deck follows right after. A phone that needs a newer PC (6 added places and sizes in eighths of a cell) asks you to update DeskPilot on the PC. The pairing QR code keeps its own version, 5. |
+| `{"type":"hello","name":"GAMING-PC","version":7}` | The phone is signed in. The deck follows right after, then a `music` message. A phone that needs a newer PC (6 added places and sizes in eighths of a cell, 7 added seeking, shuffle, repeat and the YouTube Music queue and playlists) asks you to update DeskPilot on the PC. The pairing QR code keeps its own version, 5. |
 | `{"type":"error","message":"..."}`, then close code 1008 | The code or key is wrong. The app shows `message`. |
 
 ## After signing in
@@ -45,15 +45,32 @@ Messages can be up to 1 MB. A bigger one closes the connection with close code 1
 | `{"type":"saveImage","id":"0123456789abcdef","data":"<base64>"}` | Keeps a picture for a button or page in the PC's `images` folder. `id` is the first 16 hex characters of the picture's SHA-256 and must match it. JPEG, PNG, WebP or GIF, up to 700 KB. Nothing is sent back unless it fails. |
 | `{"type":"getImage","id":"0123456789abcdef"}` | Sends the picture back as an `image` message. |
 | `{"type":"mediaKey","media":"next"}` | Presses a media key, for the music card's buttons. `media` is one of the `media` action's keys below. |
+| `{"type":"music","action":"seek","to":61.5}` | Moves the song to that second: through the DeskPilot extension for YouTube Music, otherwise through Windows. The other actions go to the extension: `{"action":"shuffle"}`, `{"action":"repeat","mode":"off"}` (`off`, `all` or `one`), `{"action":"playSong","id":"glEiPXAYE-U"}` from the queue and `{"action":"playPlaylist","id":"PL..."}`. Ids are letters, digits, `-` and `_`. An `error` comes back when it can't be done, for example while YouTube Music isn't open. |
 
 | PC to phone | When |
 | :-- | :-- |
 | `{"type":"deck","deck":{...}}` | Right after `hello`, and whenever any phone saves a deck. |
 | `{"type":"stats","stats":{"cpuLoad":23.5,"gpuLoad":41,"gpuTemp":62.5,"ramLoad":48,"cpuTemp":61.3,"fps":144}}` | Every second. Loads are in percent, temperatures in °C, and `fps` is the frames per second of the app in front. A reading the PC can't give is left out: `cpuTemp` needs LibreHardwareMonitor, and `fps` needs the Windows user in the Performance Log Users group. |
 | `{"type":"telemetry","telemetry":{"speed":182,"rpm":7350,"rpmMax":8500,"gear":3,"fuel":41.5,"fuelMax":65,"lap":5,"position":2,"lapTime":31.25,"lastLap":103.9,"bestLap":102.345,"tyreFlTemp":85,...}}` | About 30 times a second while you drive or pause in Assetto Corsa, read from the shared memory the game publishes. Speed in km/h, fuel in litres, times in seconds, gear -1 for reverse and 0 for neutral. A lap time that doesn't exist yet is left out. Also: `delta` (seconds against the best lap, negative is faster, left out without a best lap), `pitLimiter` and `inPitLane` (1 or 0), `flag` (0 none, 1 blue, 2 yellow, 3 black, 4 white, 5 chequered, 6 penalty), `laps` (race length, left out in practice), `sector` and `lastSector`, `tyreFlPressure` and the other three in psi, and from the laps driven `fuelPerLap`, `lapsOfFuel` and `fuelToFinish`. If a phone is still sending the last one, the next is skipped. |
-| `{"type":"media","media":{"title":"Neon Highway","artist":"The Midnight Drive","app":"Spotify","playing":true,"position":35,"duration":240,"coverId":"9f2c...","cover":"<base64>"}}` | When what's playing changes, read from Windows' media session (Spotify, browsers, most players). Times in seconds, left out when the app doesn't give a length. `cover` is the album art (JPEG or PNG, up to 512 KB) and comes once per picture: later messages only carry its `coverId`. `{"type":"media"}` alone means nothing is playing. |
+| `{"type":"media","media":{"title":"Neon Highway","artist":"The Midnight Drive","app":"Spotify","playing":true,"position":35,"duration":240,"coverId":"9f2c...","cover":"<base64>"}}` | When what's playing changes, read from Windows' media session (Spotify, browsers, most players). Times in seconds, left out when the app doesn't give a length. `cover` is the album art (JPEG or PNG, up to 512 KB) and comes once per picture: later messages only carry its `coverId`. `{"type":"media"}` alone means nothing is playing. `canSeek` is true when the progress bar can move the song. `canShuffle` and `repeat` (`off`, `all` or `one`) are there when the song is playing in YouTube Music with the DeskPilot extension. |
+| `{"type":"music","music":{"queue":[{"id":"glEiPXAYE-U","title":"Hypnotize","artist":"The Notorious B.I.G.","art":"https://i.ytimg.com/...","current":true}],"playlists":[{"id":"LM","title":"Liked Music","art":"https://..."}]}}` | After `hello` and whenever YouTube Music's queue or your playlists change, up to 100 of each. `art` is a picture's https address on YouTube, left out when there is none. `{"type":"music"}` alone means YouTube Music isn't open with the extension. |
 | `{"type":"image","id":"0123456789abcdef","data":"<base64>"}` | The answer to `getImage`. Without `data`, the PC doesn't have that picture. |
 | `{"type":"error","message":"..."}` | Something could not be done, for example a deck that breaks a rule below, or `"Key buttons work on Windows for now."`. Anything else gets `"Unknown message"`. |
+
+## Browser extension
+
+The DeskPilot extension in `extension/` reads YouTube Music's page in Brave or Chrome. It connects to
+`ws://127.0.0.1:8741/youtube-music`, which only this PC can reach. The agent accepts only the origin
+`chrome-extension://ljacjpihaakhcflhmffdgdlldmimgohl`, the id fixed by the key in the extension's manifest, so web
+pages can't connect.
+
+| Extension to PC | When |
+| :-- | :-- |
+| `{"type":"state","title":"Hypnotize","playing":true,"repeat":"off","queue":[...],"playlists":[...]}` | When the page changes, and every 20 seconds, which keeps the extension awake. `queue` and `playlists` are as in the `music` message. The agent checks every field and keeps up to 100 of each. |
+| `{"type":"closed"}` | The YouTube Music tab closed. |
+
+The PC sends the phone's `music` actions on as `{"type":"seek","to":61.5}`, `{"type":"shuffle"}`,
+`{"type":"repeat","mode":"all"}`, `{"type":"playSong","id":"..."}` and `{"type":"playPlaylist","id":"..."}`.
 
 ## Backup files
 

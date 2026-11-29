@@ -33,11 +33,15 @@ public sealed class Feed<T>(TimeSpan interval, Func<T?> read) where T : class
 {
     public event Action<T>? Updated;
 
+    /// <summary>The last reading handed out, for questions about it in between.</summary>
+    public T? Latest { get; private set; }
+
     /// <summary>Reads and hands out one reading, but only when a phone is listening.</summary>
     public void Tick()
     {
         if (Updated is { } listeners && read() is { } reading)
         {
+            Latest = reading;
             listeners(reading);
         }
     }

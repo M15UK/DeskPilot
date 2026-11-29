@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:deskpilot/look.dart';
+import 'package:deskpilot/music_library.dart';
 import 'package:flutter/material.dart';
 
 /// The song the PC is playing. Times are in seconds. [cover] is the album
 /// art; the PC sends each picture once, and later messages only carry its
-/// [coverId] (see [withCoverFrom]).
+/// [coverId] (see [withCoverFrom]). [canShuffle] and [repeat] are only there
+/// for YouTube Music with the DeskPilot extension.
 class NowPlaying {
   const NowPlaying({
     required this.title,
@@ -18,6 +21,9 @@ class NowPlaying {
     this.duration,
     this.coverId,
     this.cover,
+    this.canSeek = false,
+    this.canShuffle = false,
+    this.repeat,
   });
 
   final String title;
@@ -29,6 +35,13 @@ class NowPlaying {
   final double? duration;
   final String? coverId;
   final Uint8List? cover;
+
+  /// Dragging the progress bar moves the song.
+  final bool canSeek;
+  final bool canShuffle;
+
+  /// off, all or one; null when the app can't repeat from here.
+  final String? repeat;
 
   /// Reads the PC's `media` message. Null when nothing is playing.
   static NowPlaying? fromJson(Object? json, DateTime receivedAt) {
@@ -54,10 +67,19 @@ class NowPlaying {
           _ => null,
         },
         cover: _picture(map['cover']),
+        canSeek: map['canSeek'] == true,
+        canShuffle: map['canShuffle'] == true,
+        repeat: switch (map['repeat']) {
+          final String mode when repeatModes.contains(mode) => mode,
+          _ => null,
+        },
       );
     }
     return null;
   }
+
+  /// Repeat's modes, in the order its button steps through them.
+  static const repeatModes = ['off', 'all', 'one'];
 
   /// This song with [previous]'s picture when the PC left it out because the
   /// phone already has it.
@@ -74,6 +96,9 @@ class NowPlaying {
           duration: duration,
           coverId: coverId,
           cover: previous?.cover,
+          canSeek: canSeek,
+          canShuffle: canShuffle,
+          repeat: repeat,
         );
 
   /// Where the song is at [now]: it moves on while playing, up to its end.
@@ -108,11 +133,21 @@ String _clock(double seconds) {
 /// out for its tile: a row when wide, the cover with a play button when
 /// small. Without [media] it says nothing is playing. The buttons are off
 /// while [onKey] is null (the PC isn't connected, or the deck is being edited).
+/// Seeking, shuffle, repeat and the [library] of songs and playlists show when
+/// the app playing allows them and [onMusic] is set.
 class NowPlayingCard extends StatelessWidget {
-  const NowPlayingCard({super.key, required this.media, required this.onKey});
+  const NowPlayingCard({
+    super.key,
+    required this.media,
+    required this.onKey,
+    this.library,
+    this.onMusic,
+  });
 
   final NowPlaying? media;
   final ValueChanged<String>? onKey;
+  final MusicLibrary? library;
+  final ValueChanged<MusicCommand>? onMusic;
 
   @override
   Widget build(BuildContext context) {
@@ -141,13 +176,15 @@ class NowPlayingCard extends StatelessWidget {
               ],
             ),
           ),
-          final song when size.maxWidth < 300 => _Compact(
-            media: song,
-            onKey: onKey,
-          ),
+          // Tiles sized by hand can be short too: below what the row of text
+          // and buttons needs, the cover takes the tile instead.
+          final song when size.maxWidth < 300 || size.maxHeight < 140 =>
+            _Compact(media: song, onKey: onKey),
           final song => _Wide(
             media: song,
             onKey: onKey,
+            library: library,
+            onMusic: onKey == null ? null : onMusic,
             tint: tint,
             cover: (size.maxHeight - 24).clamp(56, 180).toDouble(),
             // A one row tile has no room for the "Playing on" line.
@@ -228,6 +265,8 @@ class _Wide extends StatelessWidget {
   const _Wide({
     required this.media,
     required this.onKey,
+    required this.library,
+    required this.onMusic,
     required this.tint,
     required this.cover,
     required this.roomy,
@@ -235,6 +274,8 @@ class _Wide extends StatelessWidget {
 
   final NowPlaying media;
   final ValueChanged<String>? onKey;
+  final MusicLibrary? library;
+  final ValueChanged<MusicCommand>? onMusic;
   final Color tint;
   final double cover;
   final bool roomy;
@@ -246,6 +287,12 @@ class _Wide extends StatelessWidget {
     final position = media.positionAt(DateTime.now());
     final duration = media.duration;
     final key = onKey;
+    final music = onMusic;
+    final repeat = media.repeat;
+    final songs = library;
+    final seek = media.canSeek && music != null
+        ? (double to) => music({'action': 'seek', 'to': to})
+        : null;
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Row(
@@ -287,25 +334,13 @@ class _Wide extends StatelessWidget {
                 ),
                 if (position != null && duration != null && duration > 0) ...[
                   const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(
-                      value: position / duration,
-                      minHeight: 4,
-                      color: look.text,
-                      backgroundColor: look.cardBorder,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  DefaultTextStyle(
-                    style: TextStyle(color: look.muted, fontSize: 11),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(_clock(position)),
-                        Text(_clock(duration)),
-                      ],
-                    ),
+                  _SeekBar(
+                    position: position,
+                    duration: duration,
+                    onSeek: seek,
+                    // The taller bar to drag leaves a one row tile no room
+                    // for the times.
+                    showTimes: roomy || seek == null,
                   ),
                 ],
                 FittedBox(
@@ -313,6 +348,16 @@ class _Wide extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Row(
                     children: [
+                      if (media.canShuffle)
+                        IconButton(
+                          tooltip: 'Shuffle',
+                          visualDensity: VisualDensity.compact,
+                          color: soft,
+                          onPressed: music == null
+                              ? null
+                              : () => music({'action': 'shuffle'}),
+                          icon: const Icon(Icons.shuffle_rounded),
+                        ),
                       IconButton(
                         tooltip: 'Previous',
                         visualDensity: VisualDensity.compact,
@@ -341,6 +386,37 @@ class _Wide extends StatelessWidget {
                         onPressed: key == null ? null : () => key('next'),
                         icon: const Icon(Icons.skip_next_rounded),
                       ),
+                      if (repeat != null)
+                        IconButton(
+                          tooltip: 'Repeat $repeat',
+                          visualDensity: VisualDensity.compact,
+                          color: repeat == 'off' ? soft : look.accent,
+                          onPressed: music == null
+                              ? null
+                              : () => music({
+                                  'action': 'repeat',
+                                  'mode': _nextRepeat(repeat),
+                                }),
+                          icon: Icon(
+                            repeat == 'one'
+                                ? Icons.repeat_one_rounded
+                                : Icons.repeat_rounded,
+                          ),
+                        ),
+                      if (songs != null && music != null)
+                        IconButton(
+                          tooltip: 'Up next and playlists',
+                          visualDensity: VisualDensity.compact,
+                          color: soft,
+                          onPressed: () => unawaited(
+                            showMusicLibrary(
+                              context,
+                              library: songs,
+                              onMusic: music,
+                            ),
+                          ),
+                          icon: const Icon(Icons.queue_music_rounded),
+                        ),
                     ],
                   ),
                 ),
@@ -349,6 +425,111 @@ class _Wide extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Repeat's button steps off, all, one, then off again.
+String _nextRepeat(String mode) {
+  const modes = NowPlaying.repeatModes;
+  return modes[(modes.indexOf(mode) + 1) % modes.length];
+}
+
+/// The song's progress. With [onSeek] it's a bar to drag: it follows the
+/// finger, and moves the song when let go.
+class _SeekBar extends StatefulWidget {
+  const _SeekBar({
+    required this.position,
+    required this.duration,
+    required this.onSeek,
+    required this.showTimes,
+  });
+
+  final double position;
+  final double duration;
+  final ValueChanged<double>? onSeek;
+  final bool showTimes;
+
+  @override
+  State<_SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends State<_SeekBar> {
+  // The PC takes a moment to report the new place, so after letting go the
+  // bar stays where it was dropped instead of jumping back.
+  static const _catchUp = Duration(seconds: 2);
+
+  double? _dragging;
+  (double, DateTime)? _dropped;
+
+  double get _shown {
+    if (_dragging case final at?) return at;
+    if (_dropped case (final at, final droppedAt)
+        when DateTime.now().difference(droppedAt) < _catchUp) {
+      return at;
+    }
+    return widget.position;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final look = DeckLook.of(context);
+    final at = _shown.clamp(0, widget.duration).toDouble();
+    final seek = widget.onSeek;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (seek == null)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: LinearProgressIndicator(
+              value: at / widget.duration,
+              minHeight: 4,
+              color: look.text,
+              backgroundColor: look.cardBorder,
+            ),
+          )
+        else
+          SizedBox(
+            height: 16,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 4,
+                activeTrackColor: look.text,
+                inactiveTrackColor: look.cardBorder,
+                thumbColor: look.text,
+                overlayColor: look.text.withValues(alpha: 0.12),
+                trackShape: const RoundedRectSliderTrackShape(),
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+              ),
+              child: Slider(
+                padding: EdgeInsets.zero,
+                value: at,
+                max: widget.duration,
+                semanticFormatterCallback: _clock,
+                onChanged: (to) => setState(() => _dragging = to),
+                onChangeEnd: (to) {
+                  setState(() {
+                    _dragging = null;
+                    _dropped = (to, DateTime.now());
+                  });
+                  seek(to);
+                },
+              ),
+            ),
+          ),
+        if (widget.showTimes) ...[
+          const SizedBox(height: 2),
+          DefaultTextStyle(
+            style: TextStyle(color: look.muted, fontSize: 11),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [Text(_clock(at)), Text(_clock(widget.duration))],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

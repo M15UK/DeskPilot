@@ -7,6 +7,7 @@ import 'package:deskpilot/deck.dart';
 import 'package:deskpilot/deck_view.dart';
 import 'package:deskpilot/feedback.dart';
 import 'package:deskpilot/look.dart';
+import 'package:deskpilot/music_library.dart';
 import 'package:deskpilot/now_playing.dart';
 import 'package:deskpilot/pairing.dart';
 import 'package:deskpilot/scan_page.dart';
@@ -97,6 +98,7 @@ class _DeckPageState extends State<DeckPage> {
   DateTime _telemetryAt = DateTime(0);
   Map<String, List<double>> _history = const {};
   NowPlaying? _media;
+  MusicLibrary? _music;
   String? _folder;
   // Pictures from the PC by id, and the ids already asked for.
   Map<String, Uint8List> _pictures = const {};
@@ -210,6 +212,8 @@ class _DeckPageState extends State<DeckPage> {
           _history = _withReadings(_history, {...stats, ..._telemetry});
         case MediaChanged(:final media):
           _media = media?.withCoverFrom(_media);
+        case MusicChanged(:final library):
+          _music = library;
         case TelemetryChanged(:final telemetry):
           _telemetry = telemetry;
           _telemetryAt = DateTime.now();
@@ -356,6 +360,7 @@ class _DeckPageState extends State<DeckPage> {
       _telemetry = const {};
       _history = const {};
       _media = null;
+      _music = null;
       _folder = null;
       _pictures = const {};
       _askedPictures = const {};
@@ -379,6 +384,7 @@ class _DeckPageState extends State<DeckPage> {
       _stats = const {};
       _telemetry = const {};
       _media = null;
+      _music = null;
       // Ask again after reconnecting for any picture that hadn't arrived.
       _askedPictures = const {};
       _status = 'Lost the connection to ${agent.pcName}';
@@ -405,6 +411,11 @@ class _DeckPageState extends State<DeckPage> {
   void _mediaKey(String key) {
     _feedback();
     _agent?.mediaKey(key);
+  }
+
+  void _musicCommand(MusicCommand command) {
+    _feedback();
+    _agent?.music(command);
   }
 
   Future<void> _openSettings() => Navigator.of(context).push(
@@ -544,6 +555,8 @@ class _DeckPageState extends State<DeckPage> {
                   history: _history,
                   media: media,
                   onMediaKey: agent == null ? null : _mediaKey,
+                  music: _music,
+                  onMusic: agent == null ? null : _musicCommand,
                   pcName: agent?.pcName,
                   tools: _barHidden(context)
                       ? [

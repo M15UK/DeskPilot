@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.WebSockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
@@ -15,7 +16,9 @@ public sealed record AgentServices(
     Feed<SimTelemetry> Telemetry,
     Feed<NowPlaying> Media,
     ImageStore Images,
-    Func<ButtonAction, Task> Run);
+    Func<ButtonAction, Task> Run,
+    YouTubeMusic YouTubeMusic,
+    Func<MusicCommand, Task<string?>> Music);
 
 /// <summary>The result of a phone's first message: whether it may stay, and what to send it.</summary>
 public sealed record SignInResult(bool Allowed, IReadOnlyList<string> Replies);
@@ -28,21 +31,50 @@ public static class AgentServer
     public const int MaxMessageBytes = 1024 * 1024;
     /// <summary>
     /// Sent in hello, so a phone can tell when the PC is older than it is: 6 added places and sizes in eighths of a
-    /// cell. The pairing QR code has its own version, <see cref="PairingQr.Version"/>.
+    /// cell, 7 added seeking, shuffle, repeat, the YouTube Music queue and playlists. The pairing QR code has its own
+    /// version, <see cref="PairingQr.Version"/>.
     /// </summary>
-    public const int ProtocolVersion = 6;
+    public const int ProtocolVersion = 7;
 
-    public static WebApplication Create(int port, AgentServices services)
+    /// <summary>
+    /// Phones connect to <paramref name="port"/> over TLS from the network. The DeskPilot browser extension connects
+    /// to <paramref name="extensionPort"/> without TLS, which only this PC can reach.
+    /// </summary>
+    public static WebApplication Create(int port, AgentServices services, int? extensionPort = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.ConfigureKestrel(kestrel =>
-            kestrel.ListenAnyIP(port, listen => listen.UseHttps(services.Security.Certificate)));
+        {
+            kestrel.ListenAnyIP(port, listen => listen.UseHttps(services.Security.Certificate));
+            if (extensionPort is { } local)
+            {
+                kestrel.Listen(IPAddress.Loopback, local);
+            }
+        });
         builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
         var app = builder.Build();
         app.UseWebSockets();
+        app.Map("/youtube-music", async context =>
+        {
+            if (context.Request.IsHttps || !context.WebSockets.IsWebSocketRequest
+                || !YouTubeMusic.Allows(context.Request.Headers.Origin, context.Connection.RemoteIpAddress))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+            using var socket = await context.WebSockets.AcceptWebSocketAsync();
+            try
+            {
+                await services.YouTubeMusic.RunAsync(socket, context.RequestAborted);
+            }
+            catch (Exception e) when (e is WebSocketException or OperationCanceledException)
+            {
+                // The browser closed.
+            }
+        });
         app.Map("/ws", async context =>
         {
-            if (!context.WebSockets.IsWebSocketRequest)
+            if (!context.Request.IsHttps || !context.WebSockets.IsWebSocketRequest)
             {
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
@@ -81,7 +113,7 @@ public static class AgentServer
 
     /// <summary>Runs one message from a signed in phone and returns the reply, or null when there is none.</summary>
     public static async Task<string?> HandleAsync(ReadOnlyMemory<byte> message, DeckStore decks, ImageStore images,
-        Func<ButtonAction, Task> run)
+        Func<ButtonAction, Task> run, Func<MusicCommand, Task<string?>>? music = null)
     {
         var request = ParseObject(message.Span);
         switch (Text(request, "type"))
@@ -92,6 +124,8 @@ public static class AgentServer
                     : Error("That button is not on the deck any more.");
             case "mediaKey" when Text(request, "media") is { } key && Media.Knows(key):
                 return await RunAsync(run, new MediaAction(key));
+            case "music" when music is not null && request is { } body && MusicCommand.Read(body) is { } command:
+                return await music(command) is { } failed ? Error(failed) : null;
             case "saveImage" when Text(request, "id") is { } id && Text(request, "data") is { } data:
                 return SaveImage(images, id, data);
             case "getImage" when Text(request, "id") is { } id:
@@ -151,6 +185,14 @@ public static class AgentServer
         {
             type = "media",
             media = media == NowPlaying.Nothing ? null : withCover ? media : media with { Cover = null },
+        }, PcStats.Json);
+
+    /// <summary>YouTube Music's queue and playlists, or none while it isn't open with the extension.</summary>
+    public static string MusicMessage(YouTubeMusicState? music) =>
+        JsonSerializer.Serialize(new
+        {
+            type = "music",
+            music = music is null ? null : new { music.Queue, music.Playlists },
         }, PcStats.Json);
 
     internal static string Error(string message) => JsonSerializer.Serialize(new { type = "error", message });

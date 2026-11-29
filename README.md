@@ -125,6 +125,19 @@ Tap the pencil at the top. Then:
 Tap the check mark when you're done. The deck lives on your PC, so every paired phone shows the same
 buttons.
 
+### YouTube Music: queue, playlists, shuffle and repeat
+
+The music card can move the song with any player: drag its progress bar. For YouTube Music in Brave or
+Chrome, the DeskPilot extension adds shuffle, repeat, the song queue and your playlists. Tap the list
+button on the music card, then tap a song or a playlist to play it.
+
+1. Open `brave://extensions` in Brave (or `chrome://extensions` in Chrome) and turn on **Developer mode**.
+2. Click **Load unpacked** and pick the `extension` folder inside your DeskPilot folder.
+3. Open or reload <https://music.youtube.com> and play something.
+
+The extension only talks to DeskPilot on the same PC. Your playlists show when you're signed in to
+YouTube Music in that browser.
+
 ### CPU temperature and FPS
 
 Both need a one time setup on your PC.
@@ -161,8 +174,8 @@ If a tile stays empty, the DeskPilot window says why. Two checks help:
 
 Until a tool is ready, its tile shows a dash and the DeskPilot window says what is missing.
 
-To run the tests, use `dotnet test agent/DeskPilot.slnx` (143 tests) and `flutter test` in the app
-folder (99 tests).
+To run the tests, use `dotnet test agent/DeskPilot.slnx` (166 tests) and `flutter test` in the app
+folder (108 tests).
 
 ## Limits
 

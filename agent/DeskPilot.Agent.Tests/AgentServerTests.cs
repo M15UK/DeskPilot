@@ -142,8 +142,10 @@ public class ServerTests : IAsyncLifetime
     SimTelemetry? car;
     Feed<NowPlaying> media = null!;
     NowPlaying? song;
+    readonly YouTubeMusic youTubeMusic = new();
     WebApplication app = null!;
     Uri uri = null!;
+    Uri extensionUri = null!;
 
     public async Task InitializeAsync()
     {
@@ -160,10 +162,12 @@ public class ServerTests : IAsyncLifetime
         {
             ran.Writer.TryWrite(action);
             return Task.CompletedTask;
-        }));
+        }, youTubeMusic, command => youTubeMusic.RunAsync(command, media.Latest, _ => false)), extensionPort: 0);
         await app.StartAsync();
-        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
-        uri = new Uri($"wss://127.0.0.1:{new Uri(address).Port}/ws");
+        var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses;
+        uri = new Uri($"wss://127.0.0.1:{new Uri(addresses.First(a => a.StartsWith("https:"))).Port}/ws");
+        extensionUri = new Uri(
+            $"ws://127.0.0.1:{new Uri(addresses.First(a => a.StartsWith("http:"))).Port}/youtube-music");
     }
 
     public async Task DisposeAsync()
@@ -186,7 +190,7 @@ public class ServerTests : IAsyncLifetime
             using var hello = await ReceiveJsonAsync(phone);
             Assert.Equal("hello", Type(hello));
             Assert.Equal(Environment.MachineName, hello.RootElement.GetProperty("name").GetString());
-            Assert.Equal(6, hello.RootElement.GetProperty("version").GetInt32());
+            Assert.Equal(7, hello.RootElement.GetProperty("version").GetInt32());
             using var deck = await ReceiveJsonAsync(phone);
             Assert.Equal("deck", Type(deck));
         }
@@ -274,6 +278,49 @@ public class ServerTests : IAsyncLifetime
         Assert.Equal(playing.GetProperty("coverId").GetString(), paused.GetProperty("coverId").GetString());
     }
 
+    [Fact]
+    public async Task TheExtensionSharesYouTubeMusicAndGetsThePhonesMusicButtons()
+    {
+        using var phone = await SignedInPhoneAsync();
+        using var extension = new ClientWebSocket();
+        extension.Options.SetRequestHeader("Origin", YouTubeMusic.ExtensionOrigin);
+        await extension.ConnectAsync(extensionUri, Timeout());
+
+        await SendAsync(extension, new
+        {
+            type = "state",
+            title = "Hypnotize",
+            playing = true,
+            repeat = "all",
+            queue = new[] { new { id = "glEiPXAYE-U", title = "Hypnotize", artist = "The Notorious B.I.G.", current = true } },
+            playlists = new[] { new { id = "PL123", title = "Gym" } },
+        });
+        using var music = await ReceiveJsonAsync(phone);
+        await SendAsync(phone, new { type = "music", action = "playPlaylist", id = "PL123" });
+        using var command = await ReceiveJsonAsync(extension);
+
+        Assert.Equal("music", Type(music));
+        var shared = music.RootElement.GetProperty("music");
+        Assert.Equal("glEiPXAYE-U", shared.GetProperty("queue")[0].GetProperty("id").GetString());
+        Assert.Equal("Gym", shared.GetProperty("playlists")[0].GetProperty("title").GetString());
+        Assert.Equal("""{"type":"playPlaylist","id":"PL123"}""", command.RootElement.GetRawText());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://music.youtube.com")]
+    [InlineData("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    public async Task OnlyTheDeskPilotExtensionMayConnectForYouTubeMusic(string? origin)
+    {
+        using var stranger = new ClientWebSocket();
+        if (origin is not null)
+        {
+            stranger.Options.SetRequestHeader("Origin", origin);
+        }
+
+        await Assert.ThrowsAsync<WebSocketException>(() => stranger.ConnectAsync(extensionUri, Timeout()));
+    }
+
     [Theory]
     [InlineData("""{"type":"pair","code":"wrong"}""")]
     [InlineData("""{"type":"auth","key":"unknown"}""")]
@@ -323,12 +370,12 @@ public class ServerTests : IAsyncLifetime
         return phone;
     }
 
-    /// <summary>Pairs a new phone and reads its paired, hello and deck messages.</summary>
+    /// <summary>Pairs a new phone and reads its paired, hello, deck and music messages.</summary>
     async Task<ClientWebSocket> SignedInPhoneAsync()
     {
         var phone = await ConnectAsync();
         await SendAsync(phone, new { type = "pair", code = security.Codes.New() });
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 4; i++)
         {
             (await ReceiveJsonAsync(phone)).Dispose();
         }

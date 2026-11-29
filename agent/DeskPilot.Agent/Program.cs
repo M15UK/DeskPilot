@@ -20,11 +20,14 @@ var stats = new Feed<PcStats>(TimeSpan.FromSeconds(1), () =>
     statsReader.Read() with { CpuTemp = hardwareMonitor.CpuTemp(), Fps = fps.Read() });
 using var assettoCorsa = new AssettoCorsaReader(TimeProvider.System);
 var telemetry = new Feed<SimTelemetry>(TimeSpan.FromMilliseconds(33), assettoCorsa.Read);
-var media = new Feed<NowPlaying>(TimeSpan.FromSeconds(1), new NowPlayingReader(TimeProvider.System).Read);
+var nowPlaying = new NowPlayingReader(TimeProvider.System);
+var youTubeMusic = new YouTubeMusic();
+var media = new Feed<NowPlaying>(TimeSpan.FromSeconds(1), () => nowPlaying.Read()?.With(youTubeMusic.State));
 
 var app = AgentServer.Create(AgentServer.DefaultPort,
     new AgentServices(security, decks, stats, telemetry, media, new ImageStore(Path.Combine(folder, "images")),
-        Actions.RunAsync));
+        Actions.RunAsync, youTubeMusic, command => youTubeMusic.RunAsync(command, media.Latest, nowPlaying.Seek)),
+    YouTubeMusic.Port);
 await app.StartAsync();
 _ = stats.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);
 _ = telemetry.RunAsync(app.Logger, app.Lifetime.ApplicationStopping);

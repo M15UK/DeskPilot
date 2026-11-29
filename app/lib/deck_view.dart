@@ -5,6 +5,7 @@ import 'package:deskpilot/action_picker.dart';
 import 'package:deskpilot/deck.dart';
 import 'package:deskpilot/editor.dart';
 import 'package:deskpilot/look.dart';
+import 'package:deskpilot/music_library.dart';
 import 'package:deskpilot/now_playing.dart';
 import 'package:deskpilot/pictures.dart';
 import 'package:deskpilot/tile_grid.dart';
@@ -40,6 +41,8 @@ class DeckView extends StatelessWidget {
     this.history = const {},
     this.media,
     this.onMediaKey,
+    this.music,
+    this.onMusic,
     this.pcName,
     this.tools = const [],
     this.folder,
@@ -70,6 +73,12 @@ class DeckView extends StatelessWidget {
 
   /// Presses a media key for a music tile's buttons; null turns them off.
   final ValueChanged<String>? onMediaKey;
+
+  /// YouTube Music's queue and playlists for music tiles, when it's open.
+  final MusicLibrary? music;
+
+  /// Seeks, shuffles, repeats or plays a song; null turns these off.
+  final ValueChanged<MusicCommand>? onMusic;
 
   /// The PC's name for clock tiles; null while it isn't connected.
   final String? pcName;
@@ -250,6 +259,8 @@ class DeckView extends StatelessWidget {
       MusicAction() => NowPlayingCard(
         media: media,
         onKey: editing ? null : onMediaKey,
+        library: music,
+        onMusic: onMusic,
       ),
       ClockAction() => ClockTile(pcName: pcName, stats: stats),
       TyresAction() => TyresTile(stats: stats),

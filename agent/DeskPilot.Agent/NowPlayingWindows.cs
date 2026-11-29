@@ -35,17 +35,35 @@ public sealed partial class NowPlayingReader
                 coverFor = key;
             }
             var timeline = session.GetTimelineProperties();
-            var playing = session.GetPlaybackInfo().PlaybackStatus
-                == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            var info = session.GetPlaybackInfo();
+            var playing = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             return NowPlaying.From(song.Title, song.Artist, session.SourceAppUserModelId, playing,
                 timeline.Position - timeline.StartTime, timeline.EndTime - timeline.StartTime,
-                timeline.LastUpdatedTime, time.GetUtcNow(), cover);
+                timeline.LastUpdatedTime, time.GetUtcNow(), cover, info.Controls.IsPlaybackPositionEnabled);
         }
         catch (COMException)
         {
             // The media session can be busy or gone for a moment, for example while a player closes. Ask again next time.
             manager = null;
             return null;
+        }
+    }
+
+    bool SeekWindows(double seconds)
+    {
+        try
+        {
+            if (manager?.GetCurrentSession() is not { } session)
+            {
+                return false;
+            }
+            var at = session.GetTimelineProperties().StartTime + TimeSpan.FromSeconds(seconds);
+            return session.TryChangePlaybackPositionAsync(at.Ticks).AsTask().GetAwaiter().GetResult();
+        }
+        catch (COMException)
+        {
+            // The player closed while the phone asked: nothing to move.
+            return false;
         }
     }
 
@@ -75,5 +93,7 @@ public sealed partial class NowPlayingReader
     }
 #else
     static NowPlaying? ReadWindows() => null;
+
+    static bool SeekWindows(double seconds) => false;
 #endif
 }
