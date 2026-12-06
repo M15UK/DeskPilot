@@ -57,7 +57,7 @@ public sealed record NowPlaying(
     /// YouTube Music names a song differently on its page and to Windows, "Song (feat. Guest)" against "Song", so
     /// only letters and digits count, and one name may carry on past the other.
     /// </summary>
-    static bool SameSong(string page, string windows)
+    internal static bool SameSong(string page, string windows)
     {
         var (a, b) = (Letters(page), Letters(windows));
         return a.Length > 0 && b.Length > 0 && (a.StartsWith(b, StringComparison.Ordinal) || b.StartsWith(a, StringComparison.Ordinal));

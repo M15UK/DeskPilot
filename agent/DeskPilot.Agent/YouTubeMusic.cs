@@ -12,7 +12,7 @@ public sealed record QueuedSong(string Id, string Title, string Artist, string? 
 public sealed record Playlist(string Id, string Title, string? Art);
 
 /// <summary>What the DeskPilot extension sees in YouTube Music: the song, repeat, the queue and your playlists.</summary>
-public sealed record YouTubeMusicState(
+public sealed partial record YouTubeMusicState(
     string Title,
     bool Playing,
     string Repeat,
@@ -25,17 +25,36 @@ public sealed record YouTubeMusicState(
     const int MaxArt = 1000;
 
     /// <summary>Reads the extension's state, keeping only well formed songs and playlists.</summary>
-    public static YouTubeMusicState Read(JsonElement json) => new(
-        Text(json, "title") ?? "",
-        IsTrue(json, "playing"),
-        Text(json, "repeat") is ("all" or "one") and var repeat ? repeat : "off",
-        Items(json, "queue", item => Id(item) is { } id && Text(item, "title") is { Length: > 0 } title
-            ? new QueuedSong(id, title, Text(item, "artist") ?? "", Art(item), IsTrue(item, "current"))
-            : null),
-        Items(json, "playlists", item => Id(item) is { } id && Text(item, "title") is { Length: > 0 } title
-            ? new Playlist(id, title, Art(item))
-            : null),
-        Art(json, "cover"));
+    public static YouTubeMusicState Read(JsonElement json)
+    {
+        var title = Text(json, "title") ?? "";
+        var queue = Items(json, "queue", item => Id(item) is { } id && Text(item, "title") is { Length: > 0 } name
+            ? new QueuedSong(id, name, Text(item, "artist") ?? "", Art(item), IsTrue(item, "current"))
+            : null);
+        return new(
+            title,
+            IsTrue(json, "playing"),
+            Text(json, "repeat") is ("all" or "one") and var repeat ? repeat : "off",
+            queue,
+            Items(json, "playlists", item => Id(item) is { } id && Text(item, "title") is { Length: > 0 } name
+                ? new Playlist(id, name, Art(item))
+                : null),
+            Art(json, "cover") is { } cover ? Big(cover) : QueueCover(queue, title));
+    }
+
+    // YouTube's picture addresses carry their size, "=w60-h60", and give any size asked for. Windows and the queue
+    // only have small copies, which look blurry on a big music tile.
+    static string Big(string art) => PictureSize().Replace(art, "=w1200-h1200", 1);
+
+    // Extensions before 1.1.0 send no cover, but the playing song in the queue has a small one that can be made big.
+    static string? QueueCover(IEnumerable<QueuedSong> queue, string title) =>
+        queue.FirstOrDefault(song => song.Current && NowPlaying.SameSong(song.Title, title))?.Art is { } art
+            && PictureSize().IsMatch(art)
+            ? Big(art)
+            : null;
+
+    [GeneratedRegex(@"=w\d+-h\d+")]
+    private static partial Regex PictureSize();
 
     /// <summary>A text field, trimmed and cut to <paramref name="max"/> characters, or null when it isn't text.</summary>
     internal static string? Text(JsonElement json, string name, int max = MaxText)

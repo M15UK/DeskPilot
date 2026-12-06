@@ -97,6 +97,34 @@ public class YouTubeMusicTests
     public void LeavesOutCoversThatArentSafeHttps(string json) => Assert.Null(State(json).Cover);
 
     [Fact]
+    public void AsksYouTubeForABigCopyOfTheCover()
+    {
+        var music = State("""{"title":"x","cover":"https://yt3.googleusercontent.com/abc=w544-h544-l90-rj"}""");
+
+        Assert.Equal("https://yt3.googleusercontent.com/abc=w1200-h1200-l90-rj", music.Cover);
+    }
+
+    [Fact]
+    public void MakesTheCoverFromThePlayingSongInTheQueueWhenTheExtensionSendsNone()
+    {
+        // Extensions before 1.1.0 send no cover, only the queue with small pictures.
+        var music = State("""
+            {"title":"Hypnotize","queue":[
+              {"id":"a","title":"In Da Club","art":"https://yt3.googleusercontent.com/a=w60-h60-l90-rj"},
+              {"id":"b","title":"Hypnotize","art":"https://yt3.googleusercontent.com/b=w60-h60-l90-rj","current":true}]}
+            """);
+
+        Assert.Equal("https://yt3.googleusercontent.com/b=w1200-h1200-l90-rj", music.Cover);
+    }
+
+    [Theory]
+    // The queue hasn't caught up with the song yet.
+    [InlineData("""{"title":"Hypnotize","queue":[{"id":"a","title":"In Da Club","current":true,"art":"https://yt3.googleusercontent.com/a=w60-h60-l90-rj"}]}""")]
+    // A video's small picture can't be made bigger, and Windows' cover is better than it.
+    [InlineData("""{"title":"Hypnotize","queue":[{"id":"a","title":"Hypnotize","current":true,"art":"https://i.ytimg.com/vi/a/default.jpg"}]}""")]
+    public void TakesNoCoverFromTheQueueThatWouldBeWrongOrWorse(string json) => Assert.Null(State(json).Cover);
+
+    [Fact]
     public void AddsShuffleRepeatAndSeekOnlyWhenTheExtensionSeesTheSameSong()
     {
         var music = State("""{"title":"hypnotize","repeat":"all"}""");
